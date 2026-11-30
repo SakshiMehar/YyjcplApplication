@@ -14,7 +14,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks';
  *   not logged in  -> Auth (role select, login, OTP)
  *   CANDIDATE      -> Candidate app
  *   RECRUITER      -> Recruiter app
- *   ADMIN          -> Auth (admin panel is disabled in this application build)
+ *   ADMIN          -> Auth (admins use the separate YYJCPL Admin app)
  */
 export default function RootNavigator() {
   const dispatch = useAppDispatch();

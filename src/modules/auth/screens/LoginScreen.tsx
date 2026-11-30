@@ -66,7 +66,7 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
 
   const completeLogin = async (token: string, user: User) => {
     if (user.role === USER_ROLES.ADMIN) {
-      Alert.alert('Admin access unavailable', 'Admin panel access is disabled in this version of the app.');
+      Alert.alert('Admin account', 'Admin accounts sign in through the YYJCPL Admin app.');
       return;
     }
     if (!token) {

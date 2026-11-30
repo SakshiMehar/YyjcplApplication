@@ -18,7 +18,7 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
  *   Login (mobile)        → OTP → app
  *   Login (email)         → password → app            (Forgot Password → OTP → Reset Password)
  *   Create an account     → Select Role → Register → OTP → app
- *   Admin access is not registered in this application build.
+ *   Admin accounts use the separate YYJCPL Admin app.
  */
 export default function AuthNavigator() {
   return (
