@@ -87,6 +87,29 @@ export function normalizeRecruiterProfile(response: unknown): RecruiterProfile {
   };
 }
 
+function normalizeRecruiterCandidate(response: unknown): CandidateProfile & { user: User } {
+  let current: Record<string, unknown> | undefined = asProfileRecord(response);
+  if (!current) throw new Error('Unexpected candidate profile response.');
+  let merged: Record<string, unknown> = {};
+
+  for (let depth = 0; depth < 5 && current; depth += 1) {
+    merged = { ...merged, ...current };
+    const nested: Record<string, unknown> | undefined =
+      asProfileRecord(current.data) ??
+      asProfileRecord(current.candidate) ??
+      asProfileRecord(current.profile) ??
+      asProfileRecord(current.candidateProfile) ??
+      asProfileRecord(current.jobSeekerProfile);
+    if (!nested) break;
+    current = nested;
+  }
+
+  return {
+    ...(merged as unknown as CandidateProfile),
+    user: (asProfileRecord(merged.user) ?? {}) as unknown as User,
+  };
+}
+
 export type RecruiterJob = {
   id: ID;
   companyName: string;
@@ -401,6 +424,7 @@ export const recruiterApi = baseApi.injectEndpoints({
     }),
     getCandidate: build.query<CandidateProfile & { user: User }, ID>({
       query: id => `/recruiter/candidates/${id}`,
+      transformResponse: normalizeRecruiterCandidate,
       providesTags: (_r, _e, id) => [{ type: 'Candidate', id }],
     }),
     getShortlist: build.query<JobApplication[], { jobId?: ID }>({

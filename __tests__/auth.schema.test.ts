@@ -34,7 +34,8 @@ describe('registration', () => {
     fullName: 'Asha Rao',
     phone: '9876543210',
     email: 'asha@mail.com',
-    password: 'secret123',
+    password: 'Secret@123',
+    companyName: '',
   };
 
   test('email is required (Firebase email/password account)', () => {
@@ -43,18 +44,21 @@ describe('registration', () => {
     expect(registerSchema.safeParse({ ...base, email: 'asha@' }).success).toBe(false);
   });
 
-  test('password must be 8+ chars with a letter and a number', () => {
-    expect(registerSchema.safeParse({ ...base, password: 'short1' }).success).toBe(false);
+  test('password must be 8+ chars with capital, small letter, number and special character', () => {
+    expect(registerSchema.safeParse({ ...base, password: 'Sh@rt1' }).success).toBe(false);
     expect(registerSchema.safeParse({ ...base, password: 'onlyletters' }).success).toBe(false);
     expect(registerSchema.safeParse({ ...base, password: '12345678' }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...base, password: 'secret@123' }).success).toBe(false); // no capital
+    expect(registerSchema.safeParse({ ...base, password: 'SECRET@123' }).success).toBe(false); // no small letter
+    expect(registerSchema.safeParse({ ...base, password: 'Secret1234' }).success).toBe(false); // no special char
   });
 });
 
-test('reset password: passwords must match', () => {
+test('reset password: email + 6-digit code, passwords must match', () => {
+  const reset = { email: 'asha@mail.com', otp: '123456', newPassword: 'Secret@123' };
+  expect(resetPasswordSchema.safeParse({ ...reset, confirmPassword: 'Secret@123' }).success).toBe(true);
+  expect(resetPasswordSchema.safeParse({ ...reset, confirmPassword: 'Secret@124' }).success).toBe(false);
   expect(
-    resetPasswordSchema.safeParse({ password: 'secret123', confirmPassword: 'secret123' }).success,
-  ).toBe(true);
-  expect(
-    resetPasswordSchema.safeParse({ password: 'secret123', confirmPassword: 'secret124' }).success,
+    resetPasswordSchema.safeParse({ ...reset, otp: '12345', confirmPassword: 'Secret@123' }).success,
   ).toBe(false);
 });

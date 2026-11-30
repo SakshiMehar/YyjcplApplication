@@ -51,7 +51,7 @@ export default function BlockedJobSeekersScreen() {
       }));
   }, [applications]);
 
-  const blockedIds = new Set(blocked.map(b => b.targetUserId));
+  const blockedIds = useMemo(() => new Set(blocked.map(b => b.targetUserId)), [blocked]);
 
   const suggestions = useMemo(() => {
     if (!search.trim()) return [];

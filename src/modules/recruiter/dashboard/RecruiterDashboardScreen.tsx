@@ -26,7 +26,6 @@ import { AppText, UserAvatar } from '../../../components/common';
 import { AnimatedNumber, Appear, Floating, Tilt3D } from '../../../components/animated';
 import { RecruiterStackParamList, RecruiterTabParamList } from '../../../navigation/types';
 import { getPendingCompany } from '../../../services/secureStorage';
-import { useAppSelector } from '../../../store/hooks';
 import { colors, font, gradientPresets, radius, scale, spacing, vs } from '../../../theme';
 import { useGetNotificationsQuery } from '../../shared/api/sharedApi';
 import {
@@ -94,7 +93,7 @@ function StatCard({
         </View>
         <AppText variant="caption" color="textSecondary">{label}</AppText>
       </View>
-      <AnimatedNumber value={value} style={styles.statValue} />
+      <AnimatedNumber value={value ?? 0} style={styles.statValue} />
       <View style={styles.statBottom}>
         {change ? (
           <View style={styles.statChangeRow}>
@@ -146,7 +145,6 @@ function AppRow({ app, onPress }: { app: RecruiterApplication; onPress: () => vo
 export default function RecruiterDashboardScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
-  const user = useAppSelector(s => s.auth.user);
 
   const [pendingName, setPendingName] = useState<string | null>(null);
   useEffect(() => {

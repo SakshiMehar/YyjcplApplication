@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import {
-  getFcmPlatform,
   subscribeToFcmTokenRefresh,
   subscribeToForegroundNotifications,
 } from './messaging';

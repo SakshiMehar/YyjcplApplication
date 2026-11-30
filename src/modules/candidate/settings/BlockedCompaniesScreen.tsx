@@ -30,6 +30,11 @@ import {
   BlockedCompanyEntry,
 } from '../api/candidateApi';
 
+
+// Resolve the recruiter ID from whichever field the backend sends
+const resolveId = (entry: BlockedCompanyEntry): number | undefined =>
+  entry.targetUserId ?? entry.recruiterId ?? entry.userId ?? entry.id;
+
 export default function BlockedCompaniesScreen() {
   const navigation = useNavigation<NavigationProp<SharedRoutes>>();
   const userRole = useAppSelector(state => state.auth.user?.role);
@@ -50,12 +55,11 @@ export default function BlockedCompaniesScreen() {
       .map(j => ({ name: j.companyName, id: Number(j.recruiterId) }));
   }, [jobs]);
 
-  // Resolve the recruiter ID from whichever field the backend sends
-  const resolveId = (entry: BlockedCompanyEntry): number | undefined =>
-    entry.targetUserId ?? entry.recruiterId ?? entry.userId ?? entry.id;
-
   // Filter suggestions based on search text, excluding already blocked
-  const blockedIds = new Set(blocked.map(b => resolveId(b)).filter(Boolean) as number[]);
+  const blockedIds = useMemo(
+    () => new Set(blocked.map(b => resolveId(b)).filter(Boolean) as number[]),
+    [blocked],
+  );
 
   const suggestions = useMemo(() => {
     if (!search.trim()) return [];

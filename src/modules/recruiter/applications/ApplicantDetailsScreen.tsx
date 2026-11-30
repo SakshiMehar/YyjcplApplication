@@ -19,7 +19,9 @@ import {
   Globe,
   IndianRupee,
   Languages,
+  Mail,
   MapPin,
+  Phone,
   Sparkles,
   Star,
   Wrench,
@@ -29,8 +31,13 @@ import Pressable from '../../../components/common/InteractivePressable';
 import { RecruiterScreenProps } from '../../../navigation/types';
 import { colors, font, radius, scale, sizes, spacing, vs } from '../../../theme';
 import { useAppSelector } from '../../../store/hooks';
-import { resolveResumeUrl } from '../../candidate/utils/resume';
+import {
+  getProfilePictureHeaders,
+  resolveProfilePictureUrl,
+  resolveResumeUrl,
+} from '../../candidate/utils/resume';
 import ApplicationActions from './ApplicationActions';
+import { useGetCandidateQuery } from '../api/recruiterApi';
 
 /* ─── Status badge ───────────────────────────────────────────────────────── */
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
@@ -121,9 +128,38 @@ export default function ApplicantDetailsScreen({
   navigation,
 }: RecruiterScreenProps<'ApplicantDetails'>) {
   const { application } = route.params;
-  const profile = application.jobSeekerProfile;
+  const applicationProfile = application.jobSeekerProfile ?? {};
+  const {
+    data: candidateProfile,
+    isFetching: isProfileFetching,
+    isError: isProfileError,
+  } = useGetCandidateQuery(String(application.jobSeekerId));
+  const candidateExperiences = Array.isArray(candidateProfile?.experience) ? candidateProfile.experience : [];
+  const candidateEducation = Array.isArray(candidateProfile?.education) ? candidateProfile.education : [];
+  const candidateSkills = Array.isArray(candidateProfile?.skills) ? candidateProfile.skills : [];
+  const profile = {
+    ...applicationProfile,
+    name: candidateProfile?.user?.name ?? applicationProfile.name,
+    headline: candidateProfile?.headline ?? applicationProfile.headline,
+    experience: applicationProfile.experience ?? (candidateExperiences.length
+      ? `${candidateExperiences.length} role${candidateExperiences.length === 1 ? '' : 's'}`
+      : undefined),
+    skills: applicationProfile.skills ?? candidateSkills.join(', '),
+    resumeUrl: applicationProfile.resumeUrl ?? candidateProfile?.resume?.url,
+    preferredLocation: candidateProfile?.location ?? applicationProfile.preferredLocation,
+    education: applicationProfile.education ?? candidateEducation
+      .map(item => [item.degree, item.institution].filter(Boolean).join(' at ')).filter(Boolean).join(', '),
+    expectedSalary: applicationProfile.expectedSalary ?? (candidateProfile?.expectedSalary != null
+      ? String(candidateProfile.expectedSalary)
+      : undefined),
+    phone: applicationProfile.phone ?? candidateProfile?.user?.phone,
+    email: applicationProfile.email ?? candidateProfile?.user?.email,
+  };
   const insets = useSafeAreaInsets();
   const token = useAppSelector(state => state.auth.token);
+  const avatarUrl = candidateProfile?.user?.avatarUrl;
+  const resolvedAvatarUrl = avatarUrl ? resolveProfilePictureUrl(avatarUrl) : undefined;
+  const avatarHeaders = getProfilePictureHeaders(avatarUrl, token);
   const [isResumeViewerOpen, setIsResumeViewerOpen] = React.useState(false);
   const [isResumeLoading, setIsResumeLoading] = React.useState(false);
   const [resumeError, setResumeError] = React.useState<string | null>(null);
@@ -133,9 +169,10 @@ export default function ApplicantDetailsScreen({
     day: '2-digit', month: 'short', year: 'numeric',
   });
 
-  const skillList = profile?.skills
-    ? profile.skills.split(',').filter(s => s.trim().length > 0)
-    : [];
+  const skillList = [...new Set([
+    ...candidateSkills,
+    ...(profile.skills?.split(',').map(s => s.trim()).filter(Boolean) ?? []),
+  ])];
 
   const handleResumeOpen = () => {
     if (!profile?.resumeUrl) return;
@@ -176,7 +213,7 @@ export default function ApplicantDetailsScreen({
             <ChevronLeft size={scale(22)} color={colors.textOnPrimary} />
           </Pressable>
 
-          <UserAvatar name={name} size={scale(80)} />
+          <UserAvatar name={name} uri={resolvedAvatarUrl} headers={avatarHeaders} size={scale(80)} />
 
           <View style={styles.nameRow}>
             <AppText variant="h2" style={styles.heroName} numberOfLines={1}>
@@ -223,17 +260,31 @@ export default function ApplicantDetailsScreen({
         </View>
 
         {/* ── Professional Summary ── */}
-        {profile?.headline ? (
+        {(candidateProfile?.summary || profile.headline) ? (
           <View style={styles.section}>
             <SectionTitle label="About" />
             <View style={styles.card}>
               <View style={styles.aboutRow}>
                 <Sparkles size={sizes.iconSm} color={colors.primary} />
                 <AppText variant="body" color="textSecondary" style={styles.aboutText}>
-                  {profile.headline}
+                  {candidateProfile?.summary ?? profile.headline}
                 </AppText>
               </View>
             </View>
+          </View>
+        ) : null}
+
+        {isProfileFetching ? (
+          <View style={styles.profileLoading}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <AppText variant="caption" color="textSecondary">Loading full job seeker profile…</AppText>
+          </View>
+        ) : null}
+        {isProfileError ? (
+          <View style={styles.profileNotice}>
+            <AppText variant="caption" color="textSecondary">
+              Showing the details attached to this application. The full profile could not be loaded.
+            </AppText>
           </View>
         ) : null}
 
@@ -276,8 +327,59 @@ export default function ApplicantDetailsScreen({
               label="Languages"
               value={profile?.languages}
             />
+            {profile?.languages && profile?.email ? <RowDivider /> : null}
+            <InfoRow
+              icon={<Mail size={sizes.iconSm} color={colors.primary} />}
+              label="Email"
+              value={profile?.email}
+            />
+            {(profile?.email || profile?.languages) && profile?.phone ? <RowDivider /> : null}
+            <InfoRow
+              icon={<Phone size={sizes.iconSm} color={colors.primary} />}
+              label="Phone"
+              value={profile?.phone}
+            />
           </View>
         </View>
+
+        {candidateExperiences.length ? (
+          <View style={styles.section}>
+            <SectionTitle label="Work experience" />
+            <View style={styles.card}>
+              {candidateExperiences.map((item, index) => (
+                <React.Fragment key={item.id ?? `${item.title}-${index}`}>
+                  {index > 0 ? <RowDivider /> : null}
+                  <View style={styles.historyItem}>
+                    <AppText variant="bodyBold">{item.title}</AppText>
+                    <AppText variant="caption" color="textSecondary">
+                      {[item.company, item.startDate, item.endDate ?? 'Present'].filter(Boolean).join(' · ')}
+                    </AppText>
+                    {item.description ? <AppText variant="caption" color="textSecondary" style={styles.historyDescription}>{item.description}</AppText> : null}
+                  </View>
+                </React.Fragment>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {candidateEducation.length ? (
+          <View style={styles.section}>
+            <SectionTitle label="Education" />
+            <View style={styles.card}>
+              {candidateEducation.map((item, index) => (
+                <React.Fragment key={item.id ?? `${item.degree}-${index}`}>
+                  {index > 0 ? <RowDivider /> : null}
+                  <View style={styles.historyItem}>
+                    <AppText variant="bodyBold">{item.degree}</AppText>
+                    <AppText variant="caption" color="textSecondary">
+                      {[item.institution, item.startYear, item.endYear ?? 'Present'].filter(Boolean).join(' · ')}
+                    </AppText>
+                  </View>
+                </React.Fragment>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         {/* ── Salary ── */}
         {(profile?.currentSalary || profile?.expectedSalary) ? (
@@ -506,6 +608,15 @@ const styles = StyleSheet.create({
 
   /* Sections */
   section: { marginHorizontal: spacing.lg, marginBottom: vs(16) },
+  profileLoading: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: vs(16),
+  },
+  profileNotice: {
+    marginHorizontal: spacing.lg, marginBottom: vs(16),
+    padding: spacing.md, borderRadius: radius.md,
+    backgroundColor: '#FFF8F0', borderWidth: 1, borderColor: colors.primarySoft,
+  },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -537,6 +648,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   aboutText: { flex: 1, lineHeight: vs(20) },
+  historyItem: { padding: spacing.lg, gap: vs(4) },
+  historyDescription: { lineHeight: vs(18), marginTop: vs(2) },
 
   /* Info rows */
   infoRow: {

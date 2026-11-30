@@ -1,3 +1,4 @@
+/* eslint-env jest */
 /* Mocks for native modules that don't exist in the Jest environment. */
 jest.mock('react-native-keychain', () => ({
   setGenericPassword: jest.fn(() => Promise.resolve(true)),
@@ -77,4 +78,73 @@ jest.mock('rive-react-native', () => ({
   __esModule: true,
   default: () => null,
   Fit: { Contain: 'contain', Cover: 'cover' },
+}));
+
+/* Push notifications: FCM messaging and Notifee have no native side in Jest. */
+jest.mock('@react-native-firebase/messaging', () => ({
+  AuthorizationStatus: { NOT_DETERMINED: -1, DENIED: 0, AUTHORIZED: 1, PROVISIONAL: 2, EPHEMERAL: 3 },
+  getMessaging: jest.fn(() => ({})),
+  getToken: jest.fn(() => Promise.resolve('test-fcm-token')),
+  requestPermission: jest.fn(() => Promise.resolve(1)),
+  onMessage: jest.fn(() => () => {}),
+  onTokenRefresh: jest.fn(() => () => {}),
+  setBackgroundMessageHandler: jest.fn(),
+}));
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  default: {
+    createChannel: jest.fn(() => Promise.resolve('default')),
+    displayNotification: jest.fn(() => Promise.resolve()),
+    onForegroundEvent: jest.fn(() => () => {}),
+    onBackgroundEvent: jest.fn(),
+  },
+  AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+  EventType: { PRESS: 1, DISMISSED: 0 },
+}));
+
+/* Push notifications: Firebase Messaging + Notifee native modules. */
+jest.mock('@react-native-firebase/messaging', () => ({
+  AuthorizationStatus: { NOT_DETERMINED: -1, DENIED: 0, AUTHORIZED: 1, PROVISIONAL: 2, EPHEMERAL: 3 },
+  getMessaging: jest.fn(() => ({})),
+  getToken: jest.fn(() => Promise.resolve('test-fcm-token')),
+  onMessage: jest.fn(() => () => {}),
+  onTokenRefresh: jest.fn(() => () => {}),
+  requestPermission: jest.fn(() => Promise.resolve(1)),
+  setBackgroundMessageHandler: jest.fn(),
+}));
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  default: {
+    createChannel: jest.fn(() => Promise.resolve('default')),
+    displayNotification: jest.fn(() => Promise.resolve()),
+    onForegroundEvent: jest.fn(() => () => {}),
+    onBackgroundEvent: jest.fn(),
+  },
+  AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+  EventType: { PRESS: 1 },
+}));
+
+/* Document picker ships untranspiled ESM and needs a native module. */
+jest.mock('@react-native-documents/picker', () => ({
+  pick: jest.fn(() => Promise.resolve([])),
+  types: { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', allFiles: '*/*' },
+  isErrorWithCode: jest.fn(() => false),
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+}));
+
+/* PDF viewer + file-system native modules. Tests that need specific behaviour mock these themselves. */
+jest.mock('react-native-pdf', () => () => null);
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: {
+    fs: {
+      dirs: { CacheDir: '/cache', DocumentDir: '/documents', DownloadDir: '/downloads' },
+      writeFile: jest.fn(() => Promise.resolve()),
+      exists: jest.fn(() => Promise.resolve(false)),
+      unlink: jest.fn(() => Promise.resolve()),
+    },
+    android: { addCompleteDownload: jest.fn(() => Promise.resolve()) },
+    MediaCollection: { copyToMediaStore: jest.fn(() => Promise.resolve('')) },
+    config: jest.fn(() => ({ fetch: jest.fn(() => Promise.resolve({ path: () => '' })) })),
+  },
 }));

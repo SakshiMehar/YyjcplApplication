@@ -69,6 +69,11 @@ export async function getFcmLoginFields(): Promise<{
   }
 }
 
+/** FCM data values may be strings or objects; only strings are usable as text. */
+function dataText(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
 /**
  * Displays incoming FCM notifications while the app is open. Android does not
  * show an FCM notification payload automatically in the foreground.
@@ -83,8 +88,8 @@ export function subscribeToForegroundNotifications(): () => void {
       });
 
       await notifee.displayNotification({
-        title: remoteMessage.notification?.title ?? remoteMessage.data?.title ?? 'YYJCPL',
-        body: remoteMessage.notification?.body ?? remoteMessage.data?.body ?? '',
+        title: remoteMessage.notification?.title ?? dataText(remoteMessage.data?.title) ?? 'YYJCPL',
+        body: remoteMessage.notification?.body ?? dataText(remoteMessage.data?.body) ?? '',
         data: remoteMessage.data,
         android: {
           channelId,

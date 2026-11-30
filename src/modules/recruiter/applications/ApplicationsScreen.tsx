@@ -14,7 +14,6 @@ import {
   ArrowRight,
   BriefcaseBusiness,
   CalendarDays,
-  CheckCircle2,
   Clock3,
   MapPin,
   Search,
