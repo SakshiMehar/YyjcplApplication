@@ -8,6 +8,7 @@ import {
 } from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance } from '@notifee/react-native';
 import { PermissionsAndroid, Platform } from 'react-native';
+import { isAccountBlockedNotification } from '../../modules/auth/utils/accountStatus';
 
 type FcmTokenRegistration = {
   token: string;
@@ -78,9 +79,13 @@ function dataText(value: unknown): string | undefined {
  * Displays incoming FCM notifications while the app is open. Android does not
  * show an FCM notification payload automatically in the foreground.
  */
-export function subscribeToForegroundNotifications(): () => void {
+export function subscribeToForegroundNotifications(onAccountBlocked?: () => void): () => void {
   return onMessage(getMessaging(), remoteMessage => {
-    void (async () => {
+    (async () => {
+      if (isAccountBlockedNotification(remoteMessage.data)) {
+        onAccountBlocked?.();
+        return;
+      }
       const channelId = await notifee.createChannel({
         id: 'default',
         name: 'Notifications',

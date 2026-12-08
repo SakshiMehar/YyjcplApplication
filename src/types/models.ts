@@ -11,6 +11,8 @@ export interface User {
   email?: string;
   avatarUrl?: string;
   isVerified: boolean;
+  /** Set from the API only. Blocked accounts are immediately signed out. */
+  isBlocked?: boolean;
 }
 
 /* ---------------- Candidate ---------------- */

@@ -98,3 +98,4 @@ npm test                  # Jest
 
 **Dev tip:** the Login screen has a *"Skip login (dev only)"* button so you can browse the
 candidate/recruiter apps before the backend exists. Logout is in Settings. Remove it before release.
+

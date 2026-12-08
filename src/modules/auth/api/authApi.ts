@@ -3,12 +3,18 @@ import { ApiRole, fromApiRole } from '../../../constants/roles';
 import { User } from '../../../types/models';
 import type { FetchBaseQueryMeta } from '@reduxjs/toolkit/query';
 import { logApi } from '../../../utils/apiLogger';
+import { isAdminBlockedAccount } from '../utils/accountStatus';
 
 const httpStatus = (meta: unknown) => (meta as FetchBaseQueryMeta | undefined)?.response?.status;
 
 export type OtpPurpose = 'login' | 'register' | 'reset';
 
-type AuthSuccess = { token: string; user: User; accountDeactivated?: boolean };
+export type AuthSuccess = {
+  token: string;
+  user: User;
+  accountDeactivated?: boolean;
+  accountBlocked?: boolean;
+};
 
 /** FCM details included with POST /api/auth/login when available. */
 type FcmLoginFields = { fcmToken?: string; platform?: string };
@@ -71,6 +77,10 @@ type RawUser = {
   deactivated?: boolean;
   isDeactivated?: boolean;
   accountDeactivated?: boolean;
+  isBlocked?: boolean;
+  blocked?: boolean;
+  isAccountBlocked?: boolean;
+  accountBlocked?: boolean;
   accountStatus?: string;
   status?: string;
 };
@@ -87,6 +97,7 @@ function normalizeUser(raw: RawAuthResponse): User {
     phone: (user.mobile ?? user.phone ?? user.phoneNumber ?? '').replace(/^\+91/, ''),
     email: user.email,
     isVerified: user.isVerified ?? true,
+    isBlocked: isAdminBlockedAccount(user),
   };
 }
 
@@ -112,6 +123,7 @@ function normalizeAuthResponse(raw: RawAuthResponse): AuthSuccess {
       user.accountDeactivated === true ||
       accountStatus === 'deactivated' ||
       accountStatus === 'inactive',
+    accountBlocked: isAdminBlockedAccount(raw),
   };
 }
 
@@ -255,6 +267,7 @@ export const {
   useDeleteAccountMutation,
   useDeactivateAccountMutation,
   useReactivateAccountMutation,
+  useLazyGetMeQuery,
   useDeleteFcmTokenMutation,
   useRegisterFcmTokenMutation,
 } = authApi;

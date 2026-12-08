@@ -18,6 +18,7 @@ import { useResendOtpMutation, useVerifyOtpMutation } from '../api/authApi';
 import AuthFormLayout from '../components/AuthFormLayout';
 import AuthHeader from '../components/AuthHeader';
 import { backendErrorMessage, useBackendLogin } from '../hooks/useBackendLogin';
+import { isAdminBlockedAccount } from '../utils/accountStatus';
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
@@ -67,7 +68,14 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
     try {
       await backendLogin(idToken, role, purpose === 'register' ? fullName : undefined);
     } catch (e) {
-      Alert.alert(purpose === 'register' ? 'Sign up failed' : 'Login failed', backendErrorMessage(e));
+      Alert.alert(
+        isAdminBlockedAccount((e as { data?: unknown })?.data ?? e)
+          ? 'Account blocked'
+          : purpose === 'register'
+            ? 'Sign up failed'
+            : 'Login failed',
+        backendErrorMessage(e),
+      );
     }
   };
 

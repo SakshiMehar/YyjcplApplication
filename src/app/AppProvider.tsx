@@ -9,6 +9,7 @@ import { store } from '../store';
 import { colors } from '../theme';
 import PushNotificationManager from '../services/firebase/PushNotificationManager';
 import RootNavigator from './RootNavigator';
+import AccountSessionMonitor from '../modules/auth/components/AccountSessionMonitor';
 
 const navTheme = {
   ...DefaultTheme,
@@ -20,6 +21,7 @@ export default function AppProvider() {
     <GestureHandlerRootView style={styles.flex}>
       <Provider store={store}>
         <PushNotificationManager />
+        <AccountSessionMonitor />
         <SafeAreaProvider>
           <StatusBar barStyle="dark-content" />
           <CelebrateProvider>

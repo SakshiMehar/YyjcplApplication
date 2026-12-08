@@ -6,9 +6,11 @@ import {
   FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
 import { ENV } from '../../config/env';
-import { clearAuthSession } from '../../services/secureStorage';
+import { clearAuthSession, markAccountBlocked } from '../../services/secureStorage';
 import { logout } from '../slices/authSlice';
 import type { RootState } from '../index';
+import { isAdminBlockedAccount } from '../../modules/auth/utils/accountStatus';
+import { signOutFirebase } from '../../services/firebase/auth';
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: ENV.API_BASE_URL,
@@ -32,7 +34,16 @@ const baseQueryWithAuth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQuery
   extraOptions,
 ) => {
   const result = await rawBaseQuery(args, api, extraOptions);
-  if (result.error?.status === 401) {
+  const accountBlocked = result.error && isAdminBlockedAccount(result.error.data);
+  if (result.error?.status === 401 || accountBlocked) {
+    if (accountBlocked) {
+      await markAccountBlocked().catch(error => {
+        console.warn('[Auth] Could not save the blocked-account notice.', error);
+      });
+      await signOutFirebase().catch(error => {
+        console.warn('[Auth] Could not sign out Firebase for the blocked account.', error);
+      });
+    }
     try {
       await clearAuthSession();
     } catch (error) {

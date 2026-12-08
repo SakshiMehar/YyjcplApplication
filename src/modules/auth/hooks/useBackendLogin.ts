@@ -5,6 +5,7 @@ import { getFcmLoginFields } from '../../../services/firebase/messaging';
 import { setCredentials } from '../../../store/slices/authSlice';
 import { useAppDispatch } from '../../../store/hooks';
 import { useFirebaseLoginMutation } from '../api/authApi';
+import { ADMIN_BLOCKED_ACCOUNT_MESSAGE } from '../utils/accountStatus';
 
 /** Readable message from an RTK Query error returned by our backend. */
 export function backendErrorMessage(error: unknown): string {
@@ -27,12 +28,15 @@ export function useBackendLogin() {
   const login = async (idToken: string, role: ApiRole, fullName?: string) => {
     try {
       const fcmFields = await getFcmLoginFields();
-      const { token, user } = await firebaseLogin({
+      const { token, user, accountBlocked } = await firebaseLogin({
         idToken,
         role,
         ...(fullName ? { fullName: fullName.trim() } : {}),
         ...fcmFields,
       }).unwrap();
+      if (accountBlocked || user.isBlocked) {
+        throw { data: { message: ADMIN_BLOCKED_ACCOUNT_MESSAGE } };
+      }
       if (!token) {
         throw { data: { message: 'Login failed: the server did not return a session token.' } };
       }

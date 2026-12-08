@@ -24,7 +24,9 @@ import { ScreenLayout } from '../../../layout';
 import { AuthScreenProps } from '../../../navigation/types';
 import { User } from '../../../types/models';
 import {
+  clearAccountBlockedMarker,
   clearDeactivatedAccountMarker,
+  getAccountBlockedMarker,
   getDeactivatedAccountId,
   saveAuthSession,
 } from '../../../services/secureStorage';
@@ -35,6 +37,7 @@ import { colors, glass, radius, scale, shadows, sizes, spacing, vs } from '../..
 import { usePasswordLoginMutation, useReactivateAccountMutation } from '../api/authApi';
 import { backendErrorMessage } from '../hooks/useBackendLogin';
 import { LoginForm, loginSchema, looksLikePhone } from '../schemas/auth.schema';
+import { ADMIN_BLOCKED_ACCOUNT_MESSAGE, isAdminBlockedAccount } from '../utils/accountStatus';
 
 const AUTH_BUTTON_GRADIENT = 'linear-gradient(105deg, #FFA500 0%, #FF0050 100%)';
 
@@ -64,6 +67,24 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
     defaultValues: { identifier: '', password: '' },
   });
 
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!isFocused) {
+      return undefined;
+    }
+    getAccountBlockedMarker()
+      .then(async isBlocked => {
+        if (isBlocked && !cancelled) {
+          await clearAccountBlockedMarker();
+          Alert.alert('Account blocked', ADMIN_BLOCKED_ACCOUNT_MESSAGE);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isFocused]);
+
   const completeLogin = async (token: string, user: User) => {
     if (user.role === USER_ROLES.ADMIN) {
       Alert.alert('Admin account', 'Admin accounts sign in through the YYJCPL Admin app.');
@@ -77,6 +98,7 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       console.log('[Auth] Job seeker token:', token);
     }
     await saveAuthSession(token, user);
+    await clearAccountBlockedMarker();
     dispatch(setCredentials({ token, user }));
   };
 
@@ -91,7 +113,6 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
     // Login endpoints commonly use 403/423 for a disabled account. Password
     // failures remain 401, so they continue to show the normal login error.
     return (
-      apiError.status === 403 ||
       apiError.status === 423 ||
       detail.toLowerCase().includes('deactivat') ||
       detail.toLowerCase().includes('inactive')
@@ -135,7 +156,11 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
     try {
       const fcmFields = await getFcmLoginFields();
       // the response is printed to the terminal by the API layer (npm run logs)
-      const { token, user, accountDeactivated } = await passwordLogin({ ...body, ...fcmFields }).unwrap();
+      const { token, user, accountDeactivated, accountBlocked } = await passwordLogin({ ...body, ...fcmFields }).unwrap();
+      if (accountBlocked || user.isBlocked) {
+        Alert.alert('Account blocked', ADMIN_BLOCKED_ACCOUNT_MESSAGE);
+        return;
+      }
       const deactivatedAccountId = await getDeactivatedAccountId();
       // Older app versions stored the backend's internal user ID. That ID is
       // not always present in a subsequent login response, but its presence
@@ -160,6 +185,11 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       }
       await completeLogin(token, user);
     } catch (e) {
+      const errorData = (e as { data?: unknown })?.data;
+      if (isAdminBlockedAccount(errorData) || (e as { status?: number })?.status === 403) {
+        Alert.alert('Account blocked', ADMIN_BLOCKED_ACCOUNT_MESSAGE);
+        return;
+      }
       if (isDeactivatedLoginError(e)) {
         const errorData = (e as {
           data?: { token?: string; accessToken?: string; data?: { token?: string; accessToken?: string } };
@@ -538,3 +568,4 @@ const styles = StyleSheet.create({
   },
   termsLink: { textDecorationLine: 'underline' },
 });
+

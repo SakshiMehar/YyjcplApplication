@@ -3,6 +3,7 @@ import type { User } from '../types/models';
 
 const TOKEN_SERVICE = 'com.yyjcpl.app.auth';
 const DEACTIVATED_ACCOUNT_SERVICE = 'com.yyjcpl.app.deactivatedAccount';
+const BLOCKED_ACCOUNT_SERVICE = 'com.yyjcpl.app.blockedAccount';
 
 export type AuthSession = {
   token: string;
@@ -75,6 +76,20 @@ export async function getDeactivatedAccountId(): Promise<string | null> {
 
 export async function clearDeactivatedAccountMarker(): Promise<void> {
   await Keychain.resetGenericPassword({ service: DEACTIVATED_ACCOUNT_SERVICE });
+}
+
+/** Persists the explanation across the forced sign-out caused by an admin block. */
+export async function markAccountBlocked(): Promise<void> {
+  await Keychain.setGenericPassword('blocked', 'true', { service: BLOCKED_ACCOUNT_SERVICE });
+}
+
+export async function getAccountBlockedMarker(): Promise<boolean> {
+  const creds = await Keychain.getGenericPassword({ service: BLOCKED_ACCOUNT_SERVICE });
+  return Boolean(creds);
+}
+
+export async function clearAccountBlockedMarker(): Promise<void> {
+  await Keychain.resetGenericPassword({ service: BLOCKED_ACCOUNT_SERVICE });
 }
 
 /*
