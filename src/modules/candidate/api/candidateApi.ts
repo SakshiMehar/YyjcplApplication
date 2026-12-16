@@ -372,7 +372,17 @@ function normalizeJobs(res: unknown): JobSeekerJob[] {
     const body = asRecord(value);
     if (!body) return undefined;
 
-    for (const key of ['items', 'data', 'jobs', 'savedJobs', 'content', 'results']) {
+    for (const key of [
+      'items',
+      'data',
+      'jobs',
+      'savedJobs',
+      'content',
+      'results',
+      'recommendedJobs',
+      'recommendations',
+      'recommended',
+    ]) {
       if (body[key] !== undefined) {
         const unwrapped = unwrapJobs(body[key], depth + 1);
         if (unwrapped) return unwrapped;
@@ -487,7 +497,18 @@ export const candidateApi = baseApi.injectEndpoints({
     /* GET /api/job-seeker/profile */
     getJobSeekerProfile: build.query<JobSeekerProfile, void>({
       query: () => '/job-seeker/profile',
-      transformResponse: normalizeJobSeekerProfile,
+      transformResponse: (response, meta) => {
+        logApi('GET /api/job-seeker/profile', httpStatus(meta), 'Profile loaded');
+        return normalizeJobSeekerProfile(response);
+      },
+      transformErrorResponse: (error, meta) => {
+        logApi(
+          'GET /api/job-seeker/profile (error)',
+          httpStatus(meta) ?? error.status,
+          error.data ?? error,
+        );
+        return error;
+      },
       providesTags: ['CandidateProfile'],
     }),
 
@@ -762,7 +783,19 @@ export const candidateApi = baseApi.injectEndpoints({
     /* GET /api/job-seeker/jobs/recommended */
     getRecommendedJobs: build.query<JobSeekerJob[], void>({
       query: () => '/job-seeker/jobs/recommended',
-      transformResponse: normalizeJobs,
+      transformResponse: (response, meta) => {
+        const jobs = normalizeJobs(response);
+        logApi('GET /api/job-seeker/jobs/recommended', httpStatus(meta), { count: jobs.length });
+        return jobs;
+      },
+      transformErrorResponse: (error, meta) => {
+        logApi(
+          'GET /api/job-seeker/jobs/recommended (error)',
+          httpStatus(meta) ?? error.status,
+          error.data ?? error,
+        );
+        return error;
+      },
       providesTags: ['Job'],
     }),
     /* GET /api/job-seeker/jobs/search?keyword=... */

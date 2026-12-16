@@ -15,11 +15,13 @@ export type AuthStackParamList = {
   Register: undefined;
   ForgotPassword: undefined;
   /**
-   * login / register: Firebase phone OTP (`verificationId`; register also sends `fullName`).
+   * login / register: Firebase phone OTP (`verificationId`).
+   * register-email: backend email OTP (`email`).
    * reset: backend OTP (`requestId`).
    */
   Otp: {
-    phone: string;
+    phone?: string;
+    email?: string;
     purpose: OtpPurpose;
     verificationId?: string;
     autoCode?: string;

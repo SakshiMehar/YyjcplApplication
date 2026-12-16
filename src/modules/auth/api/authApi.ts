@@ -7,7 +7,7 @@ import { isAdminBlockedAccount } from '../utils/accountStatus';
 
 const httpStatus = (meta: unknown) => (meta as FetchBaseQueryMeta | undefined)?.response?.status;
 
-export type OtpPurpose = 'login' | 'register' | 'reset';
+export type OtpPurpose = 'login' | 'register' | 'register-email' | 'reset';
 
 export type AuthSuccess = {
   token: string;
@@ -30,24 +30,19 @@ export type FirebaseLoginBody = {
 export type RegisterBody = {
   fullName: string;
   email: string;
-  /** With country code, e.g. "+919876543210". */
+  /** Ten digit mobile number as entered during registration. */
   mobile: string;
   password: string;
   role: ApiRole;
-  companyName?: string;
+  companyName?: string | null;
 };
 
-/** 201 Created response of POST /api/auth/register. */
+/** 202 Accepted response of POST /api/auth/register. */
 export type RegisterResponse = {
-  userId: number;
-  firebaseUid: string;
-  fullName: string;
-  mobile: string;
+  message: string;
+  userId: number | string;
   email: string;
-  role: ApiRole;
-  companyName?: string;
-  newUser: boolean;
-  profileComplete: boolean;
+  emailVerified: false;
 };
 
 /**
@@ -69,6 +64,11 @@ type RawUser = {
   phoneNumber?: string;
   mobile?: string;
   email?: string;
+  emailVerified?: boolean;
+  isEmailVerified?: boolean;
+  phoneVerified?: boolean;
+  isPhoneVerified?: boolean;
+  mobileVerified?: boolean;
   isVerified?: boolean;
   isActive?: boolean;
   active?: boolean;
@@ -96,6 +96,8 @@ function normalizeUser(raw: RawAuthResponse): User {
     name: user.fullName ?? user.name ?? '',
     phone: (user.mobile ?? user.phone ?? user.phoneNumber ?? '').replace(/^\+91/, ''),
     email: user.email,
+    emailVerified: user.emailVerified ?? user.isEmailVerified,
+    phoneVerified: user.phoneVerified ?? user.isPhoneVerified ?? user.mobileVerified,
     isVerified: user.isVerified ?? true,
     isBlocked: isAdminBlockedAccount(user),
   };
@@ -161,6 +163,15 @@ export const authApi = baseApi.injectEndpoints({
         return err;
       },
     }),
+    /** Verify a newly registered account and receive its first signed-in session. */
+    verifyRegistrationEmail: build.mutation<AuthSuccess, { email: string; otp: string }>({
+      query: body => ({ url: '/auth/register/verify-email', method: 'POST', body }),
+      transformResponse: normalizeAuthResponse,
+    }),
+    /** Resend the registration email OTP. */
+    resendRegistrationEmail: build.mutation<void, { email: string }>({
+      query: body => ({ url: '/auth/register/resend-verification', method: 'POST', body }),
+    }),
     /** Emails password-reset instructions to the registered email address. */
     forgotPassword: build.mutation<void, { email: string }>({
       query: body => ({
@@ -187,6 +198,15 @@ export const authApi = baseApi.injectEndpoints({
         body,
         headers: { 'Content-Type': 'application/json' },
       }),
+    }),
+    /** Send a 6-digit email verification code to the signed-in account email. */
+    sendEmailVerification: build.mutation<void, void>({
+      query: () => ({ url: '/auth/email-verification/send', method: 'POST' }),
+    }),
+    /** Confirm the signed-in account email using the emailed 6-digit code. */
+    verifyEmail: build.mutation<void, { otp: string }>({
+      query: body => ({ url: '/auth/email-verification/verify', method: 'POST', body }),
+      invalidatesTags: ['Me'],
     }),
     getMe: build.query<User, void>({
       query: () => '/auth/me',
@@ -242,13 +262,20 @@ export const authApi = baseApi.injectEndpoints({
         method: 'DELETE',
       }),
     }),
-    /** Associates a refreshed Firebase Cloud Messaging token with this user. */
-    registerFcmToken: build.mutation<void, { token: string; platform: 'ANDROID' | 'IOS' }>({
+    /** Associates this device with the signed-in user and returns the backend token ID. */
+    registerFcmToken: build.mutation<string, { token: string; platform: 'ANDROID' | 'IOS' }>({
       query: body => ({
         url: '/notifications/fcm-tokens',
         method: 'PUT',
         body,
       }),
+      transformResponse: (response: { tokenId?: string | number }) => {
+        const tokenId = response?.tokenId;
+        if (typeof tokenId !== 'string' && typeof tokenId !== 'number') {
+          throw new TypeError('The FCM token endpoint did not return a tokenId.');
+        }
+        return String(tokenId);
+      },
     }),
   }),
 });
@@ -257,10 +284,14 @@ export const {
   usePasswordLoginMutation,
   useFirebaseLoginMutation,
   useRegisterMutation,
+  useVerifyRegistrationEmailMutation,
+  useResendRegistrationEmailMutation,
   useForgotPasswordMutation,
   useVerifyOtpMutation,
   useResendOtpMutation,
   useResetPasswordMutation,
+  useSendEmailVerificationMutation,
+  useVerifyEmailMutation,
   useGetMeQuery,
   useChangePasswordMutation,
   useUpdateContactDetailsMutation,

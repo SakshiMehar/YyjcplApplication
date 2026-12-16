@@ -339,7 +339,7 @@ export default function JobSearchScreen() {
   } = useGetDashboardCountsQuery();
   const [applyToJob] = useApplyToJobMutation();
   const [saveJob] = useSaveJobMutation();
-  const { data: notifications } = useGetNotificationsQuery({ page: 1 });
+  const { data: notifications } = useGetNotificationsQuery();
   const hasUnread = !!notifications?.items?.some(n => n.read !== true);
 
   // Greeting based on time
@@ -440,7 +440,7 @@ export default function JobSearchScreen() {
                   <AppText style={styles.titleDream}>Dream Job</AppText>
                 </View>
                 <AppText variant="caption" color="textSecondary">
-                  {isLoading ? 'Loading…' : `${jobs.length} Jobs matching your profile`}
+                  {isLoading ? 'Loading…' : `${jobs.length} jobs available`}
                 </AppText>
               </View>
               {/* Bell */}
@@ -513,7 +513,7 @@ export default function JobSearchScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleRow}>
                 <View style={styles.sectionAccent} />
-                <AppText variant="h3">Recommended Jobs</AppText>
+                <AppText variant="h3">All Jobs</AppText>
               </View>
               <AppText variant="caption" style={styles.seeAll}>See all →</AppText>
             </View>

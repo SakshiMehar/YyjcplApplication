@@ -4,6 +4,7 @@ import type { User } from '../types/models';
 const TOKEN_SERVICE = 'com.yyjcpl.app.auth';
 const DEACTIVATED_ACCOUNT_SERVICE = 'com.yyjcpl.app.deactivatedAccount';
 const BLOCKED_ACCOUNT_SERVICE = 'com.yyjcpl.app.blockedAccount';
+const FCM_TOKEN_SERVICE = 'com.yyjcpl.app.fcmToken';
 
 export type AuthSession = {
   token: string;
@@ -62,6 +63,23 @@ export async function getAuthSession(): Promise<AuthSession | null> {
 
 export async function clearAuthSession(): Promise<void> {
   await Keychain.resetGenericPassword({ service: TOKEN_SERVICE });
+}
+
+/**
+ * The notifications API returns its own token ID. It is deliberately stored
+ * separately from the Firebase token: DELETE /fcm-tokens expects this ID.
+ */
+export async function saveFcmTokenId(tokenId: string): Promise<void> {
+  await Keychain.setGenericPassword('fcm-token', tokenId, { service: FCM_TOKEN_SERVICE });
+}
+
+export async function getFcmTokenId(): Promise<string | null> {
+  const creds = await Keychain.getGenericPassword({ service: FCM_TOKEN_SERVICE });
+  return creds ? creds.password : null;
+}
+
+export async function clearFcmTokenId(): Promise<void> {
+  await Keychain.resetGenericPassword({ service: FCM_TOKEN_SERVICE });
 }
 
 /** Keeps track of an account deactivated on this device until it is reactivated. */

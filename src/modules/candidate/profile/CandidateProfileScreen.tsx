@@ -17,6 +17,7 @@ import {
   BriefcaseBusiness,
   CalendarCheck,
   Camera,
+  CheckCircle2,
   FileText,
   FolderOpen,
   Globe,
@@ -37,6 +38,11 @@ import { AppButton, AppText, UserAvatar } from '../../../components/common';
 import Pressable from '../../../components/common/InteractivePressable';
 import { CandidateStackParamList } from '../../../navigation/types';
 import { useAppSelector } from '../../../store/hooks';
+import {
+  useGetMeQuery,
+  useSendEmailVerificationMutation,
+  useVerifyEmailMutation,
+} from '../../auth/api/authApi';
 import {
   colors,
   font,
@@ -210,6 +216,23 @@ function SectionTitle({
 }
 
 /* ─── Info row ───────────────────────────────────────────────────────────── */
+function VerificationStatus({ verified }: { verified?: boolean }) {
+  if (verified === true) {
+    return (
+      <View style={styles.verifiedBadge}>
+        <CheckCircle2 size={scale(14)} color={colors.success} />
+        <AppText variant="caption" style={styles.verifiedText}>Verified</AppText>
+      </View>
+    );
+  }
+
+  return (
+    <AppText variant="caption" color="textMuted" style={styles.unverifiedText}>
+      {verified === false ? 'Not verified' : 'Status unavailable'}
+    </AppText>
+  );
+}
+
 function InfoRow({
   icon,
   label,
@@ -252,11 +275,58 @@ export default function CandidateProfileScreen() {
   const insets = useSafeAreaInsets();
 
   const { data: profile, isLoading, isError } = useGetJobSeekerProfileQuery();
+  const { data: account } = useGetMeQuery();
   const [updateProfile, { isLoading: isSaving }] = useUpdateJobSeekerProfileMutation();
+  const [sendEmailVerification, { isLoading: isSendingEmailCode }] = useSendEmailVerificationMutation();
+  const [verifyEmail, { isLoading: isVerifyingEmail }] = useVerifyEmailMutation();
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailOtp, setEmailOtp] = useState('');
   const { data: certifications = [] } = useGetCertificationsQuery();
   const [addCertification, { isLoading: isCertSaving }] = useAddCertificationMutation();
   const { data: projects = [] } = useGetProjectsQuery();
   const [addProject, { isLoading: isProjSaving }] = useAddProjectMutation();
+
+  const accountDetails = account ?? user;
+  const emailVerified = account?.emailVerified ?? user?.emailVerified;
+
+  const handleSendEmailCode = async () => {
+    if (!accountDetails?.email) {
+      Alert.alert('Email unavailable', 'Add an email address to your account before verifying it.');
+      return;
+    }
+    try {
+      await sendEmailVerification().unwrap();
+      setEmailOtp('');
+      setEmailOtpSent(true);
+      Alert.alert('Verification code sent', `A 6-digit code was sent to ${accountDetails.email}.`);
+    } catch (error) {
+      const detail = error as { data?: { message?: string; error?: string } };
+      Alert.alert(
+        'Could not send code',
+        detail?.data?.message ?? detail?.data?.error ?? 'Please wait before requesting another code, then try again.',
+      );
+    }
+  };
+
+  const handleVerifyEmail = async () => {
+    const otp = emailOtp.trim();
+    if (!/^\d{6}$/.test(otp)) {
+      Alert.alert('Invalid code', 'Enter the 6-digit code sent to your email.');
+      return;
+    }
+    try {
+      await verifyEmail({ otp }).unwrap();
+      setEmailOtp('');
+      setEmailOtpSent(false);
+      Alert.alert('Email verified', 'Your email address is now verified.');
+    } catch (error) {
+      const detail = error as { data?: { message?: string; error?: string } };
+      Alert.alert(
+        'Could not verify email',
+        detail?.data?.message ?? detail?.data?.error ?? 'The code may be incorrect or expired. Request a new code and try again.',
+      );
+    }
+  };
 
   /* ── Certification modal state ── */
   const [certModalOpen, setCertModalOpen] = useState(false);
@@ -1368,6 +1438,60 @@ export default function CandidateProfileScreen() {
           ) : null}
         </View>
 
+        {/* ── Contact verification ── */}
+        <View style={styles.section}>
+          <SectionTitle label="Contact Verification" />
+          <View style={styles.card}>
+            <View style={styles.verificationRow}>
+              <View style={styles.verificationCopy}>
+                <AppText variant="bodyBold">Email address</AppText>
+                <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+                  {accountDetails?.email ?? 'No email on your account'}
+                </AppText>
+              </View>
+              <View style={styles.verificationActions}>
+                <VerificationStatus verified={emailVerified} />
+                {emailVerified !== true && accountDetails?.email ? (
+                  <Pressable
+                    onPress={handleSendEmailCode}
+                    disabled={isSendingEmailCode || isVerifyingEmail}
+                    hitSlop={scale(6)}>
+                    <AppText variant="caption" color="primary" style={styles.verificationLink}>
+                      {isSendingEmailCode ? 'Sending…' : emailOtpSent ? 'Resend code' : 'Verify email'}
+                    </AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+            {emailOtpSent && emailVerified !== true ? (
+              <View style={styles.emailOtpForm}>
+                <AppText variant="caption" color="textSecondary">
+                  Enter the 6-digit code sent to your email. It expires in 10 minutes.
+                </AppText>
+                <TextInput
+                  value={emailOtp}
+                  onChangeText={value => setEmailOtp(value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-digit code"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  editable={!isVerifyingEmail}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
+                  selectionColor={colors.primary}
+                  cursorColor={colors.primary}
+                  style={styles.emailOtpInput}
+                />
+                <AppButton
+                  title="Verify email"
+                  onPress={handleVerifyEmail}
+                  loading={isVerifyingEmail}
+                  disabled={emailOtp.length !== 6}
+                />
+              </View>
+            ) : null}
+          </View>
+        </View>
+
         {/* ── About ── */}
         <View style={styles.section}>
           <SectionTitle label="About" onEdit={openQuickEdit} />
@@ -2066,6 +2190,31 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   infoText: { flex: 1 },
+  verificationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: vs(14),
+  },
+  verificationCopy: { flex: 1, gap: vs(3) },
+  verificationActions: { alignItems: 'flex-end', gap: vs(5) },
+  verificationLink: { fontWeight: '700' },
+  emailOtpForm: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: vs(10) },
+  emailOtpInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: vs(10),
+    fontSize: font(16),
+    letterSpacing: 4,
+    color: colors.text,
+    backgroundColor: colors.surface,
+  },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: scale(4) },
+  verifiedText: { color: colors.success, fontWeight: '700' },
+  unverifiedText: { fontWeight: '600' },
   infoLabel: { fontWeight: '600', letterSpacing: 0.4, marginBottom: vs(2) },
   infoValue: { color: colors.text },
   infoEmpty: { color: colors.textMuted, fontStyle: 'italic' },

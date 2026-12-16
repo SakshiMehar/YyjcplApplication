@@ -159,7 +159,7 @@ export default function RecruiterDashboardScreen() {
   const { data: appsCount }                             = useGetApplicationsCountQuery();
   const { data: shortlistedCount }                      = useGetShortlistedCountQuery();
   const { data: applications = [], isLoading: appsLoading } = useGetJobApplicationsQuery();
-  const { data: notifications }                         = useGetNotificationsQuery({ page: 1 });
+  const { data: notifications }                         = useGetNotificationsQuery();
   const hasUnread = !!notifications?.items?.some(n => n.read !== true);
 
   const companyName = recruiterProfile?.companyName ?? pendingName ?? 'Your Company';

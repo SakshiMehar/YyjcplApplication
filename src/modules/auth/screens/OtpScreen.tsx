@@ -11,10 +11,17 @@ import {
   sendPhoneOtp,
   signInWithPhoneOtp,
 } from '../../../services/firebase/auth';
-import { useAppSelector } from '../../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
+import { saveAuthSession } from '../../../services/secureStorage';
+import { setCredentials } from '../../../store/slices/authSlice';
 import { scale, vs } from '../../../theme';
 import { DEV_NO_BACKEND, DEV_OTP } from '../../../utils/dev';
-import { useResendOtpMutation, useVerifyOtpMutation } from '../api/authApi';
+import {
+  useResendOtpMutation,
+  useResendRegistrationEmailMutation,
+  useVerifyOtpMutation,
+  useVerifyRegistrationEmailMutation,
+} from '../api/authApi';
 import AuthFormLayout from '../components/AuthFormLayout';
 import AuthHeader from '../components/AuthHeader';
 import { backendErrorMessage, useBackendLogin } from '../hooks/useBackendLogin';
@@ -32,15 +39,19 @@ const formatPhone = (p: string) => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
  *  reset    – backend OTP                   → Reset Password screen
  */
 export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>) {
-  const { phone, purpose, fullName } = route.params;
-  const isFirebase = purpose !== 'reset';
+  const { phone = '', email = '', purpose, fullName } = route.params;
+  const isRegistrationEmail = purpose === 'register-email';
+  const isFirebase = purpose === 'login' || purpose === 'register';
   const selectedRole = useAppSelector(s => s.auth.selectedRole);
   const role = toApiRole(selectedRole ?? USER_ROLES.CANDIDATE);
 
+  const dispatch = useAppDispatch();
   const { login: backendLogin, isLoading: isLoggingIn } = useBackendLogin();
   const [verifyOtp, { isLoading: isVerifyingReset }] = useVerifyOtpMutation();
   const [resendOtp] = useResendOtpMutation();
-  const { label, isDone, restart } = useCountdown(RESEND_SECONDS);
+  const [submitRegistrationEmailOtp, { isLoading: isVerifyingRegistration }] = useVerifyRegistrationEmailMutation();
+  const [resendRegistrationEmail] = useResendRegistrationEmailMutation();
+  const { label, isDone, restart } = useCountdown(isRegistrationEmail ? 60 : RESEND_SECONDS);
 
   // Android can read the SMS automatically – then the code is pre-filled
   const [otp, setOtp] = useState(route.params.autoCode ?? '');
@@ -51,7 +62,7 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
   const [requestId, setRequestId] = useState(route.params.requestId ?? '');
   const lastSubmitted = useRef('');
 
-  const busy = verifying || isLoggingIn || isVerifyingReset;
+  const busy = verifying || isLoggingIn || isVerifyingReset || isVerifyingRegistration;
 
   /** Firebase OTP → ID token → backend login. */
   const verifyWithFirebase = async (code: string) => {
@@ -76,6 +87,27 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
             : 'Login failed',
         backendErrorMessage(e),
       );
+    }
+  };
+
+  /** Registration email OTP returns the first backend session; Firebase phone auth is not used here. */
+  const verifyRegistrationEmail = async (code: string) => {
+    if (!email) {
+      setError('The registration email is missing. Go back and register again.');
+      return;
+    }
+    try {
+      const { token, user, accountBlocked } = await submitRegistrationEmailOtp({ email, otp: code }).unwrap();
+      if (accountBlocked || user.isBlocked) {
+        throw { data: { message: 'This account is blocked. Contact support for help.' } };
+      }
+      if (!token) {
+        throw { data: { message: 'Verification succeeded, but the server did not return a login token.' } };
+      }
+      await saveAuthSession(token, user);
+      dispatch(setCredentials({ token, user }));
+    } catch (e) {
+      setError(backendErrorMessage(e));
     }
   };
 
@@ -104,7 +136,13 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
     lastSubmitted.current = code;
     setVerifying(true);
     try {
-      await (isFirebase ? verifyWithFirebase(code) : verifyResetOtp(code));
+      if (isRegistrationEmail) {
+        await verifyRegistrationEmail(code);
+      } else if (isFirebase) {
+        await verifyWithFirebase(code);
+      } else {
+        await verifyResetOtp(code);
+      }
     } finally {
       setVerifying(false);
     }
@@ -121,7 +159,13 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
   const onResend = async () => {
     setResending(true);
     try {
-      if (isFirebase) {
+      if (isRegistrationEmail) {
+        if (!email) {
+          Alert.alert('Could not resend OTP', 'The registration email is missing. Go back and register again.');
+          return;
+        }
+        await resendRegistrationEmail({ email }).unwrap();
+      } else if (isFirebase) {
         const res = await sendPhoneOtp(phone, true);
         setVerificationId(res.verificationId);
       } else {
@@ -129,8 +173,11 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
         setRequestId(res.requestId);
       }
     } catch (e) {
-      if (isFirebase || !DEV_NO_BACKEND) {
-        Alert.alert('Could not resend OTP', isFirebase ? firebaseAuthMessage(e) : 'Please try again.');
+      if (isFirebase || isRegistrationEmail || !DEV_NO_BACKEND) {
+        Alert.alert(
+          'Could not resend OTP',
+          isFirebase ? firebaseAuthMessage(e) : backendErrorMessage(e),
+        );
         return;
       }
     } finally {
@@ -145,12 +192,19 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
   return (
     <AuthFormLayout>
       <AuthHeader
-        title="Verify OTP"
+        title={isRegistrationEmail ? 'Verify your email' : 'Verify OTP'}
         subtitle={
-          <>
+          isRegistrationEmail ? (
+            <>
+              Enter the 6-digit code sent to{'\n'}
+              <AppText variant="bodyBold">{email}</AppText>
+            </>
+          ) : (
+            <>
             Enter the 6 digit code sent to{'\n'}
             <AppText variant="bodyBold">{formatPhone(phone)}</AppText>
-          </>
+            </>
+          )
         }
       />
 
@@ -169,7 +223,7 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
         {isDone ? (
           <Pressable onPress={onResend} disabled={resending} hitSlop={scale(8)}>
             <AppText variant="bodyBold" color="primary">
-              {resending ? 'Sending…' : 'Resend OTP'}
+              {resending ? 'Sending…' : isRegistrationEmail ? 'Resend verification code' : 'Resend OTP'}
             </AppText>
           </Pressable>
         ) : (
@@ -182,9 +236,14 @@ export default function OtpScreen({ navigation, route }: AuthScreenProps<'Otp'>)
         )}
       </View>
 
-      <AppButton title="Verify" onPress={() => onVerify()} loading={busy} style={styles.cta} />
+      <AppButton
+        title={isRegistrationEmail ? 'Verify email' : 'Verify'}
+        onPress={() => onVerify()}
+        loading={busy}
+        style={styles.cta}
+      />
 
-      {DEV_NO_BACKEND && !isFirebase ? (
+      {DEV_NO_BACKEND && purpose === 'reset' ? (
         <AppText variant="caption" color="textMuted" align="center" style={styles.devHint}>
           Dev mode: use OTP {DEV_OTP}
         </AppText>

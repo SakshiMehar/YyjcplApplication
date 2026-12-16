@@ -10,6 +10,10 @@ import { colors } from '../theme';
 import PushNotificationManager from '../services/firebase/PushNotificationManager';
 import RootNavigator from './RootNavigator';
 import AccountSessionMonitor from '../modules/auth/components/AccountSessionMonitor';
+import {
+  flushPendingNotificationNavigation,
+  navigationRef,
+} from '../navigation/notificationNavigation';
 
 const navTheme = {
   ...DefaultTheme,
@@ -25,7 +29,10 @@ export default function AppProvider() {
         <SafeAreaProvider>
           <StatusBar barStyle="dark-content" />
           <CelebrateProvider>
-            <NavigationContainer theme={navTheme}>
+            <NavigationContainer
+              ref={navigationRef}
+              theme={navTheme}
+              onReady={flushPendingNotificationNavigation}>
               <RootNavigator />
             </NavigationContainer>
           </CelebrateProvider>

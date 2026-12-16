@@ -33,6 +33,7 @@ import {
   useApplyToJobMutation,
   JobSeekerJob,
   useGetRecommendedJobsQuery,
+  useGetJobSeekerJobsQuery,
   useGetJobSeekerProfileQuery,
   useLazySearchJobSeekerJobsQuery,
   useSaveJobMutation,
@@ -234,10 +235,14 @@ export default function CandidateHomeScreen() {
   const jobsQuery = useGetRecommendedJobsQuery();
   const [searchJobs, searchQuery] = useLazySearchJobSeekerJobsQuery();
   const { data: profile } = useGetJobSeekerProfileQuery();
+  // If personalization returns no matches (or fails), still show available jobs.
+  const availableJobsQuery = useGetJobSeekerJobsQuery(undefined, {
+    skip: jobsQuery.isLoading || jobsQuery.isFetching || (jobsQuery.data?.length ?? 0) > 0,
+  });
   const [applyToJob] = useApplyToJobMutation();
   const celebrate = useCelebrate();
   const [saveJob] = useSaveJobMutation();
-  const { data: notifications } = useGetNotificationsQuery({ page: 1 });
+  const { data: notifications } = useGetNotificationsQuery();
   const hasUnread = !!notifications?.items?.some(n => n.read !== true);
 
   const openTab = (screen: keyof CandidateTabParamList) =>
@@ -250,7 +255,9 @@ export default function CandidateHomeScreen() {
   const profilePictureHeaders = getProfilePictureHeaders(profile?.profilePictureUrl, token);
   const avatarUrl = profilePictureUrl ?? user?.avatarUrl;
 
-  const jobs = jobsQuery.data ?? [];
+  const recommendationJobs = jobsQuery.data ?? [];
+  const jobs = recommendationJobs.length > 0 ? recommendationJobs : (availableJobsQuery.data ?? []);
+  const showingAvailableJobs = !submittedKeyword && recommendationJobs.length === 0 && jobs.length > 0;
   const displayedJobs = submittedKeyword ? (searchQuery.data ?? []) : jobs;
 
   const handleJobSearch = async () => {
@@ -455,7 +462,11 @@ export default function CandidateHomeScreen() {
           <View style={styles.sectionTitleRow}>
             <View style={styles.sectionAccent} />
             <AppText variant="h3">
-              {submittedKeyword ? `Search results for “${submittedKeyword}”` : 'Recommended Jobs'}
+              {submittedKeyword
+                ? `Search results for “${submittedKeyword}”`
+                : showingAvailableJobs
+                  ? 'Jobs to Explore'
+                  : 'Recommended Jobs'}
             </AppText>
           </View>
           <Pressable onPress={() => openTab('JobSearch')} accessibilityLabel="See all jobs">
@@ -463,7 +474,7 @@ export default function CandidateHomeScreen() {
           </Pressable>
         </View>
 
-        {jobsQuery.isLoading || searchQuery.isFetching ? (
+        {jobsQuery.isLoading || jobsQuery.isFetching || availableJobsQuery.isLoading || searchQuery.isFetching ? (
           <SkeletonList count={3} variant="card" />
         ) : displayedJobs.length === 0 ? (
           <View style={styles.emptyWrap}>
@@ -472,9 +483,9 @@ export default function CandidateHomeScreen() {
                 ? searchQuery.isError
                   ? 'Could not search jobs. Please try again.'
                   : 'No jobs found for this search.'
-                : jobsQuery.isError
+                : jobsQuery.isError || availableJobsQuery.isError
                   ? 'Could not load jobs. Pull to retry.'
-                  : 'Complete your profile to get job recommendations.'}
+                  : 'No jobs are available right now. Complete your profile and career preferences for better recommendations.'}
             </AppText>
           </View>
         ) : (

@@ -55,6 +55,10 @@ export function normalizeNotificationsResponse(raw: unknown): Paginated<AppNotif
         notificationData[key] = dataValue;
       }
     }
+    const imageUrl = notification?.imageUrl ?? data?.imageUrl;
+    if (typeof imageUrl === 'string' && imageUrl.length > 0) {
+      notificationData.imageUrl = imageUrl;
+    }
 
     return {
       id: String(id),
@@ -62,6 +66,7 @@ export function normalizeNotificationsResponse(raw: unknown): Paginated<AppNotif
       body,
       type,
       createdAt,
+      ...(typeof imageUrl === 'string' && imageUrl.length > 0 ? { imageUrl } : {}),
       ...(typeof read === 'boolean' ? { read } : {}),
       ...(Object.keys(notificationData).length ? { data: notificationData } : {}),
     };
@@ -101,27 +106,26 @@ export function normalizeNotificationsResponse(raw: unknown): Paginated<AppNotif
 
 export const sharedApi = baseApi.injectEndpoints({
   endpoints: build => ({
-    getNotifications: build.query<Paginated<AppNotification>, { page?: number }>({
-      query: params => ({ url: '/notifications', params }),
+    getNotifications: build.query<Paginated<AppNotification>, void>({
+      query: () => '/notifications',
       transformResponse: normalizeNotificationsResponse,
       providesTags: ['Notification'],
     }),
     markNotificationRead: build.mutation<void, ID>({
-      query: id => ({ url: `/notifications/${id}/read`, method: 'POST' }),
-      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+      query: notificationId => ({
+        url: `/notifications/${encodeURIComponent(notificationId)}/read`,
+        method: 'PUT',
+      }),
+      async onQueryStarted(notificationId, { dispatch, queryFulfilled }) {
         const patch = dispatch(
-          sharedApi.util.updateQueryData(
-            'getNotifications',
-            { page: 1 },
-            draft => {
-              const notification = draft.items.find(
-                item => String(item.id) === String(id),
-              );
-              if (notification) {
-                notification.read = true;
-              }
-            },
-          ),
+          sharedApi.util.updateQueryData('getNotifications', undefined, draft => {
+            const notification = draft.items.find(
+              item => String(item.id) === String(notificationId),
+            );
+            if (notification) {
+              notification.read = true;
+            }
+          }),
         );
 
         try {
@@ -137,7 +141,7 @@ export const sharedApi = baseApi.injectEndpoints({
         const patch = dispatch(
           sharedApi.util.updateQueryData(
             'getNotifications',
-            { page: 1 },
+            undefined,
             draft => {
               draft.items.forEach(notification => {
                 notification.read = true;

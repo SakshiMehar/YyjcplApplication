@@ -1,5 +1,14 @@
 import React from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Building2, Mail, Smartphone, User as UserIcon } from 'lucide-react-native';
@@ -8,10 +17,16 @@ import Pressable from '../../../components/common/InteractivePressable';
 import { APP_NAME } from '../../../constants/app';
 import { toApiRole, USER_ROLES } from '../../../constants/roles';
 import { AuthScreenProps } from '../../../navigation/types';
-import { savePendingCompany } from '../../../services/secureStorage';
-import { useAppSelector } from '../../../store/hooks';
+import { saveAuthSession, savePendingCompany } from '../../../services/secureStorage';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
+import { setCredentials } from '../../../store/slices/authSlice';
+import { useCountdown } from '../../../hooks/useCountdown';
 import { colors, radius, scale, sizes, spacing, vs } from '../../../theme';
-import { useRegisterMutation } from '../api/authApi';
+import {
+  useRegisterMutation,
+  useResendRegistrationEmailMutation,
+  useVerifyRegistrationEmailMutation,
+} from '../api/authApi';
 import AuthFormLayout from '../components/AuthFormLayout';
 import AuthHeader from '../components/AuthHeader';
 import { RegisterForm, recruiterRegisterSchema, registerSchema } from '../schemas/auth.schema';
@@ -30,24 +45,72 @@ function registerErrorMessage(error: unknown): string {
 /** Create Account – POST /api/auth/register → 201 → back to Login. */
 export default function RegisterScreen({ navigation }: AuthScreenProps<'Register'>) {
   const role = useAppSelector(s => s.auth.selectedRole) ?? USER_ROLES.CANDIDATE;
+  const dispatch = useAppDispatch();
   const isRecruiter = role === USER_ROLES.RECRUITER;
   const [register, { isLoading }] = useRegisterMutation();
+  const [verifyRegistrationEmail, { isLoading: isVerifying }] = useVerifyRegistrationEmailMutation();
+  const [resendRegistrationEmail, { isLoading: isResending }] = useResendRegistrationEmailMutation();
+  const [verificationVisible, setVerificationVisible] = React.useState(false);
+  const [pendingEmail, setPendingEmail] = React.useState('');
+  const [otp, setOtp] = React.useState('');
+  const [otpError, setOtpError] = React.useState<string>();
+  const { label: resendLabel, isDone: canResend, restart: restartResendCooldown } = useCountdown(60);
 
   const { control, handleSubmit } = useForm<RegisterForm>({
     resolver: zodResolver(isRecruiter ? recruiterRegisterSchema : registerSchema),
     defaultValues: { fullName: '', companyName: '', phone: '', email: '', password: '' },
   });
 
+  const handleVerifyEmail = async () => {
+    if (!/^\d{6}$/.test(otp)) {
+      setOtpError('Enter the 6-digit code sent to your email.');
+      return;
+    }
+    setOtpError(undefined);
+    try {
+      const { token, user, accountBlocked } = await verifyRegistrationEmail({
+        email: pendingEmail,
+        otp,
+      }).unwrap();
+      if (accountBlocked || user.isBlocked) {
+        throw { data: { message: 'This account is blocked. Contact support for help.' } };
+      }
+      if (!token) {
+        throw { data: { message: 'Verification succeeded, but the server did not return a login token.' } };
+      }
+      await saveAuthSession(token, user);
+      setVerificationVisible(false);
+      Alert.alert(
+        'Account created',
+        'Your email is verified and your account is ready.',
+        [{ text: 'Continue', onPress: () => dispatch(setCredentials({ token, user })) }],
+        { cancelable: false },
+      );
+    } catch (error) {
+      setOtpError(registerErrorMessage(error));
+    }
+  };
+
+  const handleResendEmailOtp = async () => {
+    try {
+      await resendRegistrationEmail({ email: pendingEmail }).unwrap();
+      setOtp('');
+      setOtpError(undefined);
+      restartResendCooldown();
+    } catch (error) {
+      Alert.alert('Could not resend code', registerErrorMessage(error));
+    }
+  };
+
   const onSubmit = handleSubmit(async values => {
     try {
-      // the response is printed to the terminal by the API layer (npm run logs)
       const user = await register({
         fullName: values.fullName.trim(),
         email: values.email.trim(),
-        mobile: `+91${values.phone}`,
+        mobile: values.phone,
         password: values.password,
         role: toApiRole(role),
-        ...(isRecruiter ? { companyName: values.companyName.trim() } : {}),
+        companyName: isRecruiter ? values.companyName.trim() : null,
       }).unwrap();
 
       // sent to PUT /api/recruiter/profile after the first login (no token yet)
@@ -55,9 +118,11 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
         await savePendingCompany(values.phone, values.companyName.trim()).catch(() => {});
       }
 
-      Alert.alert('Account created', `Welcome, ${user.fullName}! Please login to continue.`, [
-        { text: 'Login', onPress: () => navigation.popTo('Login') },
-      ]);
+      setPendingEmail(user.email || values.email.trim());
+      setOtp('');
+      setOtpError(undefined);
+      restartResendCooldown();
+      setVerificationVisible(true);
     } catch (e) {
       const status = (e as { status?: number })?.status;
       if (status === 409) {
@@ -72,6 +137,7 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
   });
 
   return (
+    <>
     <AuthFormLayout>
       <AuthHeader title="Create Account" subtitle={`Join ${APP_NAME} today`} align="left" />
 
@@ -189,6 +255,76 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
         </Pressable>
       </View>
     </AuthFormLayout>
+    <Modal
+      visible={verificationVisible || isLoading}
+      transparent
+      animationType="fade"
+      onRequestClose={() => {}}>
+      <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalKeyboardWrap}>
+          <View style={styles.verificationModal}>
+            {isLoading ? (
+              <View style={styles.creatingState}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <AppText variant="h3" align="center">Creating your account…</AppText>
+              </View>
+            ) : (
+              <>
+                <AppText variant="h3" align="center">Verify your email</AppText>
+                <AppText variant="body" color="textSecondary" align="center" style={styles.modalDescription}>
+                  Enter the 6-digit code sent to{'\n'}
+                  <AppText variant="bodyBold" color="text">{pendingEmail}</AppText>
+                  {'\n'}The code expires in 10 minutes.
+                </AppText>
+                <TextInput
+                  value={otp}
+                  onChangeText={value => {
+                    setOtp(value.replace(/\D/g, '').slice(0, 6));
+                    if (otpError) setOtpError(undefined);
+                  }}
+                  placeholder="Enter 6-digit OTP"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  autoComplete="sms-otp"
+                  maxLength={6}
+                  autoFocus={verificationVisible}
+                  editable={!isVerifying}
+                  accessibilityLabel="Email verification code"
+                  style={styles.otpTextInput}
+                />
+                {otpError ? (
+                  <AppText variant="caption" color="danger" align="center">{otpError}</AppText>
+                ) : null}
+                <View style={styles.resendRow}>
+                  {canResend ? (
+                    <Pressable onPress={handleResendEmailOtp} disabled={isResending || isVerifying}>
+                      <AppText variant="bodyBold" color="primary">
+                        {isResending ? 'Sending…' : 'Resend code'}
+                      </AppText>
+                    </Pressable>
+                  ) : (
+                    <AppText color="textSecondary">
+                      Resend code in <AppText variant="bodyBold" color="primary">{resendLabel}</AppText>
+                    </AppText>
+                  )}
+                </View>
+                <AppButton
+                  title="Verify & create account"
+                  onPress={handleVerifyEmail}
+                  loading={isVerifying}
+                  disabled={otp.length !== 6 || !pendingEmail}
+                  style={styles.modalButton}
+                />
+              </>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+    </>
   );
 }
 
@@ -209,6 +345,37 @@ const styles = StyleSheet.create({
   roleText: { fontWeight: '600' },
   change: { textDecorationLine: 'underline' },
   cta: { marginTop: vs(8) },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(28, 25, 23, 0.52)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  modalKeyboardWrap: { width: '100%', maxWidth: scale(440) },
+  verificationModal: {
+    width: '100%',
+    backgroundColor: colors.background,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: vs(16),
+  },
+  creatingState: { minHeight: vs(130), alignItems: 'center', justifyContent: 'center', gap: vs(18) },
+  modalDescription: { lineHeight: vs(22) },
+  otpTextInput: {
+    height: vs(52),
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    fontSize: 18,
+    letterSpacing: 3,
+    color: colors.text,
+    backgroundColor: colors.surface,
+    textAlign: 'center',
+  },
+  resendRow: { alignItems: 'center', minHeight: vs(24) },
+  modalButton: { marginTop: vs(2) },
   loginRow: {
     flexDirection: 'row',
     justifyContent: 'center',

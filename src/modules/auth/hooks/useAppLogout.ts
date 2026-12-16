@@ -1,7 +1,10 @@
 import { useCallback } from 'react';
-import { clearAuthSession } from '../../../services/secureStorage';
+import {
+  clearAuthSession,
+  clearFcmTokenId,
+  getFcmTokenId,
+} from '../../../services/secureStorage';
 import { signOutFirebase } from '../../../services/firebase/auth';
-import { getDeviceFcmToken } from '../../../services/firebase/messaging';
 import { useAppDispatch } from '../../../store/hooks';
 import { baseApi } from '../../../store/api/baseApi';
 import { logout } from '../../../store/slices/authSlice';
@@ -13,10 +16,16 @@ export function useAppLogout(): () => Promise<void> {
 
   return useCallback(async () => {
     try {
-      const tokenId = await getDeviceFcmToken();
-      await deleteFcmToken(tokenId).unwrap();
+      const tokenId = await getFcmTokenId();
+      if (tokenId) {
+        await deleteFcmToken(tokenId).unwrap();
+      }
     } catch (error) {
       console.warn('[FCM] Could not delete the device token during logout.', error);
+    } finally {
+      await clearFcmTokenId().catch(error => {
+        console.warn('[FCM] Could not clear the saved device token ID.', error);
+      });
     }
 
     await clearAuthSession();

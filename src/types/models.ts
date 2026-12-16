@@ -11,6 +11,9 @@ export interface User {
   email?: string;
   avatarUrl?: string;
   isVerified: boolean;
+  /** Contact verification flags returned by the authentication API. */
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
   /** Set from the API only. Blocked accounts are immediately signed out. */
   isBlocked?: boolean;
 }
@@ -128,6 +131,7 @@ export interface AppNotification {
   type: string;
   read?: boolean;
   createdAt: string;
+  imageUrl?: string;
   data?: Record<string, string>;
 }
 

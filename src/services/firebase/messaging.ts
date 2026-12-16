@@ -1,8 +1,10 @@
 import {
   AuthorizationStatus,
   getMessaging,
+  getInitialNotification,
   getToken,
   onMessage,
+  onNotificationOpenedApp,
   onTokenRefresh,
   requestPermission,
 } from '@react-native-firebase/messaging';
@@ -53,7 +55,7 @@ async function requestNotificationPermission(): Promise<boolean> {
 
 export async function getFcmLoginFields(): Promise<{
   fcmToken?: string;
-  platform?: string;
+  platform?: FcmTokenRegistration['platform'];
 }> {
   try {
     if (!(await requestNotificationPermission())) {
@@ -98,6 +100,7 @@ export function subscribeToForegroundNotifications(onAccountBlocked?: () => void
         data: remoteMessage.data,
         android: {
           channelId,
+          smallIcon: 'ic_notification',
           pressAction: { id: 'default' },
         },
       });
@@ -114,4 +117,40 @@ export function subscribeToFcmTokenRefresh(
   return onTokenRefresh(getMessaging(), token => {
     onRefresh({ token, platform: getFcmPlatform() });
   });
+}
+
+/** Delivers taps from a backgrounded app and from an app launched by a tap. */
+export function subscribeToNotificationOpens(
+  onOpen: (data: Record<string, string>) => void,
+): () => void {
+  const getData = (data: unknown): Record<string, string> => {
+    const values: Record<string, string> = {};
+    if (data && typeof data === 'object') {
+      for (const [key, value] of Object.entries(data)) {
+        if (typeof value === 'string') {
+          values[key] = value;
+        }
+      }
+    }
+    return values;
+  };
+
+  const unsubscribe = onNotificationOpenedApp(getMessaging(), message => {
+    onOpen(getData(message.data));
+  });
+  let active = true;
+  getInitialNotification(getMessaging())
+    .then(message => {
+      if (active && message) {
+        onOpen(getData(message.data));
+      }
+    })
+    .catch(error => {
+      console.warn('[FCM] Could not read the notification that opened the app.', error);
+    });
+
+  return () => {
+    active = false;
+    unsubscribe();
+  };
 }

@@ -3,6 +3,7 @@ import {
   Alert,
   ActivityIndicator,
   ImageBackground,
+  Image,
   Pressable,
   RefreshControl,
   FlatList,
@@ -24,11 +25,32 @@ import { AppText } from '../../../components/common';
 import { colors, font, radius, scale, spacing, vs } from '../../../theme';
 import {
   useGetNotificationsQuery,
-  useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
 } from '../api/sharedApi';
 import { AppNotification } from '../../../types/models';
 import { timeAgo } from '../../../utils/format';
+import { useAppSelector } from '../../../store/hooks';
+import { navigateForNotification } from '../../../navigation/notificationNavigation';
+import { ENV } from '../../../config/env';
+
+function getReachableImageUrl(imageUrl?: string, dataImageUrl?: string): string | undefined {
+  const source = imageUrl ?? dataImageUrl;
+  if (!source) {
+    return undefined;
+  }
+
+  try {
+    const parsed = new URL(source, ENV.API_BASE_URL);
+    if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(parsed.hostname)) {
+      const apiOrigin = new URL(ENV.API_BASE_URL).origin;
+      return `${apiOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+    return parsed.toString();
+  } catch {
+    return source;
+  }
+}
 
 /* ─── Icon per notification type ────────────────────────────────────────── */
 const TYPE_CONFIG: Record<
@@ -83,6 +105,7 @@ function NotifRow({
   onPress: () => void;
 }) {
   const cfg = getTypeConfig(item.type);
+  const imageUrl = getReachableImageUrl(item.imageUrl, item.data?.imageUrl ?? item.data?.image);
 
   return (
     <Pressable
@@ -98,7 +121,14 @@ function NotifRow({
 
       {/* Type icon */}
       <View style={[styles.iconWrap, { backgroundColor: cfg.bg }]}>
-        {cfg.icon}
+        {imageUrl ? (
+          <Image
+            source={{ uri: imageUrl }}
+            resizeMode="cover"
+            style={styles.attachmentThumb}
+            accessibilityLabel="Notification image"
+          />
+        ) : cfg.icon}
       </View>
 
       {/* Content */}
@@ -154,7 +184,7 @@ export default function NotificationsScreen() {
     isError,
     isFetching,
     refetch,
-  } = useGetNotificationsQuery({ page: 1 });
+  } = useGetNotificationsQuery();
 
   useFocusEffect(
     useCallback(() => {
@@ -164,26 +194,22 @@ export default function NotificationsScreen() {
 
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead] = useMarkAllNotificationsReadMutation();
+  const role = useAppSelector(state => state.auth.user?.role);
 
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [isMarkingAll, setIsMarkingAll] = useState(false);
 
-  const notifications = (data?.items ?? []).map(item =>
-    readIds.has(String(item.id)) ? { ...item, read: true } : item,
-  );
+  const notifications = data?.items ?? [];
   const unreadCount = notifications.filter(n => n.read !== true).length;
 
-  const handlePress = async (item: AppNotification) => {
+  const handlePress = (item: AppNotification) => {
     if (item.read !== true) {
-      // Update the row and unread badge immediately; persist the change in the
-      // background so a temporary API failure does not interrupt the tap.
-      setReadIds(previous => new Set(previous).add(String(item.id)));
-      try {
-        await markRead(item.id).unwrap();
-      } catch {
-        // The optimistic local read state remains visible; avoid blocking the user
-        // with an alert when the read receipt endpoint is unavailable.
-      }
+      markRead(item.id).unwrap().catch(() => {
+        Alert.alert('Could not mark notification as read', 'Please try again.');
+      });
+    }
+
+    if (role) {
+      navigateForNotification(item.data ?? {}, role);
     }
   };
 
@@ -196,10 +222,6 @@ export default function NotificationsScreen() {
     setIsMarkingAll(true);
     try {
       await markAllRead().unwrap();
-      setReadIds(previous => new Set([
-        ...previous,
-        ...unread.map(item => String(item.id)),
-      ]));
     } catch {
       Alert.alert('Could not mark notifications as read', 'Please try again.');
     } finally {
@@ -328,8 +350,9 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     width: scale(42), height: scale(42), borderRadius: radius.md,
-    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden',
   },
+  attachmentThumb: { width: '100%', height: '100%' },
   content: { flex: 1 },
   unreadTitle: { color: colors.text },
   body: { marginTop: vs(2), lineHeight: vs(18) },
