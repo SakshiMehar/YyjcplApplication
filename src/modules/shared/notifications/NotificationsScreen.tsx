@@ -96,6 +96,25 @@ const TYPE_CONFIG: Record<
 const getTypeConfig = (type: string) =>
   TYPE_CONFIG[type] ?? TYPE_CONFIG.SYSTEM;
 
+function getRequestFailure(error: unknown): { status?: string | number; message: string } {
+  if (error && typeof error === 'object') {
+    const apiError = error as {
+      status?: string | number;
+      error?: string;
+      data?: unknown;
+    };
+    const response = apiError.data && typeof apiError.data === 'object'
+      ? apiError.data as Record<string, unknown>
+      : undefined;
+    const serverMessage = response?.message ?? response?.error ?? apiError.error;
+    return {
+      status: apiError.status,
+      message: typeof serverMessage === 'string' ? serverMessage : 'The server rejected the request.',
+    };
+  }
+  return { message: 'An unexpected error occurred.' };
+}
+
 /* ─── Notification row ───────────────────────────────────────────────────── */
 function NotifRow({
   item,
@@ -203,8 +222,20 @@ export default function NotificationsScreen() {
 
   const handlePress = (item: AppNotification) => {
     if (item.read !== true) {
-      markRead(item.id).unwrap().catch(() => {
-        Alert.alert('Could not mark notification as read', 'Please try again.');
+      markRead(item.id).unwrap().catch(error => {
+        const failure = getRequestFailure(error);
+        if (__DEV__) {
+          console.warn('[Notifications] Mark-as-read request failed.', {
+            notificationId: item.id,
+            status: failure.status,
+            message: failure.message,
+          });
+        }
+        const statusText = failure.status ? ` (HTTP ${failure.status})` : '';
+        Alert.alert(
+          'Could not mark notification as read',
+          `${failure.message}${statusText}`,
+        );
       });
     }
 

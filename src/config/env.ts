@@ -1,13 +1,10 @@
 /**
  * Environment config.
  *
- * DEV: backend exposed through ngrok, so it works on any phone/emulator over the
- * internet (no USB port forwarding needed). The ngrok URL changes when ngrok is
- * restarted – update DEV_API_URL then.
- *
- * Replace the production URL with your real backend URL before release.
+ * Use the stable public backend in both development and release builds so FCM
+ * token registration and notification API calls do not depend on a temporary
+ * ngrok tunnel being active.
  */
-// const DEV_API_URL = 'https://impish-earwig-epiphany.ngrok-free.dev';
 const DEV_API_URL = 'https://job.yyjcpl.com';
 const PROD_API_URL = 'https://job.yyjcpl.com';
 
