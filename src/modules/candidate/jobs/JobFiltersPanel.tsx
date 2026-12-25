@@ -426,6 +426,7 @@ export default function JobFiltersPanel({
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
           <SectionTitle icon={<Search size={scale(17)} color={colors.primary} />} title="Keyword" />

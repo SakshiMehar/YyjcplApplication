@@ -27,6 +27,8 @@ export default function MainContent({
           style={styles.flex}
           contentContainerStyle={[styles.grow, contentStyle]}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>

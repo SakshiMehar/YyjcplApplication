@@ -44,7 +44,61 @@ export type RecruiterProfile = {
   companyDescription?: string;
   companyLocation?: string;
   profilePictureUrl?: string;
+  verificationComplete?: boolean;
+  verified?: boolean;
+  reviewStatus?: string;
 };
+
+export const recruiterVerificationDocumentTypes = [
+  'GST',
+  'INCORPORATION_CERTIFICATE',
+  'UDYAM_AADHAAR',
+  'COMPANY_PAN',
+] as const;
+
+export type RecruiterVerificationDocumentType =
+  (typeof recruiterVerificationDocumentTypes)[number];
+
+export type RecruiterVerificationDocument = {
+  documentType: RecruiterVerificationDocumentType;
+  uploaded: boolean;
+  fileName?: string;
+  uploadedAt?: string;
+  downloadUrl?: string;
+};
+
+export function normalizeRecruiterVerificationDocuments(
+  response: unknown,
+): RecruiterVerificationDocument[] {
+  let current: unknown = response;
+  for (let depth = 0; depth < 4; depth += 1) {
+    if (Array.isArray(current)) break;
+    const record = asProfileRecord(current);
+    if (!record) break;
+    current = record.documents ?? record.items ?? record.data;
+  }
+
+  const records = Array.isArray(current) ? current : [];
+  const byType = new Map<RecruiterVerificationDocumentType, RecruiterVerificationDocument>();
+  for (const raw of records) {
+    const record = asProfileRecord(raw);
+    if (!record) continue;
+    const rawType = record.documentType ?? record.type;
+    if (!recruiterVerificationDocumentTypes.includes(rawType as RecruiterVerificationDocumentType)) continue;
+    const documentType = rawType as RecruiterVerificationDocumentType;
+    byType.set(documentType, {
+      documentType,
+      uploaded: record.uploaded === true || Boolean(record.downloadUrl),
+      fileName: typeof record.fileName === 'string' ? record.fileName : undefined,
+      uploadedAt: typeof record.uploadedAt === 'string' ? record.uploadedAt : undefined,
+      downloadUrl: typeof record.downloadUrl === 'string' ? record.downloadUrl : undefined,
+    });
+  }
+
+  return recruiterVerificationDocumentTypes.map(documentType =>
+    byType.get(documentType) ?? { documentType, uploaded: false },
+  );
+}
 
 function asProfileRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -57,16 +111,19 @@ export function normalizeRecruiterProfile(response: unknown): RecruiterProfile {
   if (!record) {
     throw new Error('Unexpected recruiter profile response.');
   }
-  let profile: Record<string, unknown> = record;
+  let current: Record<string, unknown> = record;
+  let profile: Record<string, unknown> = { ...record };
 
   for (let depth = 0; depth < 4; depth += 1) {
     const nested: Record<string, unknown> | undefined =
-      asProfileRecord(profile.data) ??
-      asProfileRecord(profile.profile) ??
-      asProfileRecord(profile.recruiterProfile) ??
-      asProfileRecord(profile.companyProfile);
+      asProfileRecord(current.data) ??
+      asProfileRecord(current.profile) ??
+      asProfileRecord(current.recruiterProfile) ??
+      asProfileRecord(current.companyProfile) ??
+      asProfileRecord(current.company);
     if (!nested) break;
-    profile = nested;
+    profile = { ...profile, ...nested };
+    current = nested;
   }
 
   const asText = (value: unknown) =>
@@ -78,11 +135,20 @@ export function normalizeRecruiterProfile(response: unknown): RecruiterProfile {
     companyIndustry: asText(profile.companyIndustry),
     companyDescription: asText(profile.companyDescription),
     companyLocation: asText(profile.companyLocation),
+    verificationComplete: profile.verificationComplete === true,
+    verified: typeof profile.verified === 'boolean' ? profile.verified : undefined,
+    reviewStatus: asText(profile.reviewStatus),
     profilePictureUrl: asText(
       profile.profilePictureUrl ??
         profile.profileImageUrl ??
         profile.companyLogoUrl ??
-        profile.logoUrl,
+        profile.logoUrl ??
+        profile.companyLogo ??
+        profile.companyImageUrl ??
+        profile.companyImage ??
+        profile.logo ??
+        profile.imageUrl ??
+        profile.avatarUrl,
     ),
   };
 }
@@ -219,6 +285,26 @@ export const recruiterApi = baseApi.injectEndpoints({
       query: () => '/recruiter/profile',
       transformResponse: normalizeRecruiterProfile,
       providesTags: ['Company'],
+    }),
+
+    /** GET /api/recruiter/verification-documents */
+    getRecruiterVerificationDocuments: build.query<RecruiterVerificationDocument[], void>({
+      query: () => '/recruiter/verification-documents',
+      transformResponse: normalizeRecruiterVerificationDocuments,
+      providesTags: ['RecruiterVerificationDocuments'],
+    }),
+
+    /** POST /api/recruiter/verification-documents — multipart fields: documentType, file */
+    uploadRecruiterVerificationDocument: build.mutation<
+      unknown,
+      { documentType: RecruiterVerificationDocumentType; formData: FormData }
+    >({
+      query: ({ formData }) => ({
+        url: '/recruiter/verification-documents',
+        method: 'POST',
+        body: formData,
+      }),
+      invalidatesTags: ['RecruiterVerificationDocuments', 'Company'],
     }),
 
     /** POST /api/recruiter/profile-picture — multipart/form-data, field name: 'file' */
@@ -492,6 +578,8 @@ export const recruiterApi = baseApi.injectEndpoints({
 export const {
   useUpdateCompanyMutation,
   useGetRecruiterProfileQuery,
+  useGetRecruiterVerificationDocumentsQuery,
+  useUploadRecruiterVerificationDocumentMutation,
   useUpsertRecruiterProfileMutation,
   useUploadRecruiterProfilePictureMutation,
   useGetMyJobsQuery,

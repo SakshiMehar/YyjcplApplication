@@ -70,6 +70,7 @@ export const baseApi = createApi({
     'BlockedCompany',
     'BlockedCandidate',
     'Company',
+    'RecruiterVerificationDocuments',
     'Job',
     'SavedJob',
     'MyJobs',

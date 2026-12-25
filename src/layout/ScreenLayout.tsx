@@ -5,6 +5,7 @@ import { colors } from '../theme';
 import AppHeader, { AppHeaderProps } from './header/AppHeader';
 import MainContent from './main/MainContent';
 import AppFooter from './footer/AppFooter';
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 
 type Props = AppHeaderProps & {
   showHeader?: boolean;
@@ -40,13 +41,15 @@ export default function ScreenLayout({
   rootStyle,
   children,
 }: Props) {
+  const keyboardVisible = useKeyboardVisible();
+
   return (
     <SafeAreaView style={[styles.root, rootStyle]} edges={edges}>
       {showHeader && <AppHeader title={title} showBack={showBack} right={right} />}
       <MainContent scroll={scroll} padded={padded} backgroundColor={mainBackground}>
         {children}
       </MainContent>
-      {footer ? <AppFooter>{footer}</AppFooter> : null}
+      {footer && !keyboardVisible ? <AppFooter>{footer}</AppFooter> : null}
     </SafeAreaView>
   );
 }

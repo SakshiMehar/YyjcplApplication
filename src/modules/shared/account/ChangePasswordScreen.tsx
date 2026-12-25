@@ -64,6 +64,7 @@ export default function ChangePasswordScreen() {
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}>
           <AppText variant="h1" style={styles.title}>
             Change password

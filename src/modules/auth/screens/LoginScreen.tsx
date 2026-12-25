@@ -4,6 +4,10 @@ import {
   Alert,
   Image,
   ImageBackground,
+  Keyboard,
+  KeyboardEvent,
+  Platform,
+  ScrollView,
   StatusBar,
   StyleSheet,
   useWindowDimensions,
@@ -53,19 +57,39 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const [keyboardTop, setKeyboardTop] = React.useState<number | null>(null);
   const [passwordLogin, { isLoading }] = usePasswordLoginMutation();
   const [reactivateAccount, { isLoading: isReactivating }] = useReactivateAccountMutation();
 
-  const cardTop = height * 0.46;
+  const keyboardVisible = keyboardTop !== null;
+  const pageHeight = keyboardTop ?? height;
+  // Keep the login card below the brand header while making enough room for
+  // the focused fields above the keyboard.
+  const cardTop = keyboardVisible
+    ? Math.max(insets.top + vs(12), height * 0.15)
+    : height * 0.46;
   const termsBottom = Math.max(insets.bottom + vs(4), vs(10));
   // Leaves room beneath the card for the terms line.
-  const cardBottom = Math.max(insets.bottom + vs(48), height * 0.075);
+  const cardBottom = keyboardVisible ? vs(4) : Math.max(insets.bottom + vs(48), height * 0.075);
   const [brandName, ...brandSuffix] = APP_NAME.split(' ');
 
   const { control, handleSubmit } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
     defaultValues: { identifier: '', password: '' },
   });
+
+  React.useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (event: KeyboardEvent) => {
+      setKeyboardTop(event.endCoordinates.screenY);
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardTop(null));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -231,7 +255,7 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       <ImageBackground
         source={require('../../../assets/illustrations/login backimg.png')}
         resizeMode="stretch"
-        style={[styles.background, { height }]}>
+        style={[styles.background, { height: pageHeight }]}>
         <View style={styles.page}>
           <View style={[styles.brandRow, { top: insets.top + vs(26) }]}>
             <BrandLogo size={scale(52)} />
@@ -249,17 +273,24 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
             </View>
           </View>
 
-          <Floating distance={5} style={styles.heroArtWrap}>
-            <Image
-              source={require('../../../assets/illustrations/splash-duo.png')}
-              resizeMode="contain"
-              style={styles.heroArt}
-              accessibilityLabel="YYJCPL Jobs candidates"
-            />
-          </Floating>
+          {!keyboardVisible ? (
+            <Floating distance={5} style={styles.heroArtWrap}>
+              <Image
+                source={require('../../../assets/illustrations/splash-duo.png')}
+                resizeMode="contain"
+                style={styles.heroArt}
+                accessibilityLabel="YYJCPL Jobs candidates"
+              />
+            </Floating>
+          ) : null}
 
           <Appear delay={80} style={[styles.card, { top: cardTop, bottom: cardBottom }]}>
-            <View style={styles.cardInner}>
+            <ScrollView
+              style={styles.cardScroll}
+              contentContainerStyle={styles.cardInner}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              showsVerticalScrollIndicator={false}>
               <AppText variant="h3" align="center" style={styles.heading}>
                 Login with your{' '}
                 <AppText variant="h3" style={styles.headingAccent}>
@@ -394,23 +425,25 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
                   </>
                 )}
               </Pressable>
-            </View>
+            </ScrollView>
           </Appear>
 
-          <AppText
-            variant="caption"
-            color="textOnPrimary"
-            align="center"
-            style={[styles.terms, { bottom: termsBottom }]}>
-            By continuing, you agree to our{' '}
-            <AppText variant="caption" color="textOnPrimary" style={styles.termsLink}>
-              Terms of Service
-            </AppText>{' '}
-            and{' '}
-            <AppText variant="caption" color="textOnPrimary" style={styles.termsLink}>
-              Privacy Policy
+          {!keyboardVisible ? (
+            <AppText
+              variant="caption"
+              color="textOnPrimary"
+              align="center"
+              style={[styles.terms, { bottom: termsBottom }]}>
+              By continuing, you agree to our{' '}
+              <AppText variant="caption" color="textOnPrimary" style={styles.termsLink}>
+                Terms of Service
+              </AppText>{' '}
+              and{' '}
+              <AppText variant="caption" color="textOnPrimary" style={styles.termsLink}>
+                Privacy Policy
+              </AppText>
             </AppText>
-          </AppText>
+          ) : null}
         </View>
       </ImageBackground>
     </ScreenLayout>
@@ -458,8 +491,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: scale(48),
     boxShadow: `0px -${scale(5)}px ${scale(18)}px rgba(91, 77, 158, 0.16), ${shadows.innerHighlight}`,
   },
+  cardScroll: { flex: 1 },
   cardInner: {
-    flex: 1,
+    flexGrow: 1,
     width: '100%',
     maxWidth: scale(480),
     alignSelf: 'center',

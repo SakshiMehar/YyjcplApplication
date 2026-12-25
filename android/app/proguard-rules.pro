@@ -8,3 +8,11 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# WorkManager initializes at app startup and Room loads its generated database
+# implementation by class name. Preserve the database types/members for R8.
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase$* { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class androidx.work.impl.WorkDatabase_AutoMigration_* { *; }
+-keep class * extends androidx.room.RoomDatabase { *; }

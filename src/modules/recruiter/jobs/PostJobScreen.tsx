@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -29,6 +31,7 @@ import {
   vs,
 } from '../../../theme';
 import { useCreateJobMutation, useGetRecruiterProfileQuery } from '../api/recruiterApi';
+import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 type JobForm = {
@@ -155,6 +158,7 @@ export default function PostJobScreen({
   navigation,
 }: RecruiterScreenProps<'PostJob'>) {
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const [createJob, { isLoading }] = useCreateJobMutation();
   const { data: recruiterProfile } = useGetRecruiterProfileQuery();
 
@@ -217,7 +221,8 @@ export default function PostJobScreen({
   });
 
   return (
-    <View style={[styles.root, { paddingBottom: insets.bottom }]}>
+    <KeyboardAvoidingView style={styles.keyboardRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
       {/* ── Gradient-style Hero Header ── */}
       <View style={[styles.hero, { paddingTop: insets.top }]}>
         {/* Back button */}
@@ -250,6 +255,8 @@ export default function PostJobScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         showsVerticalScrollIndicator={false}>
 
         {/* Live Preview Card */}
@@ -408,19 +415,21 @@ export default function PostJobScreen({
       </ScrollView>
 
       {/* ── Sticky Footer ── */}
-      <View style={styles.footer}>
+      {!keyboardVisible ? <View style={styles.footer}>
         <AppButton
           title="Save & Post Job"
           onPress={onSubmit}
           loading={isLoading}
         />
-      </View>
+      </View> : null}
     </View>
+    </KeyboardAvoidingView>
   );
 }
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  keyboardRoot: { flex: 1 },
   root: {
     flex: 1,
     backgroundColor: colors.surface,

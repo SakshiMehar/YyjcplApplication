@@ -1,13 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Building2,
@@ -46,6 +50,7 @@ function Field({
   required = false,
   keyboardType = 'default',
   autoCapitalize = 'sentences',
+  onFocus,
 }: {
   label: string;
   value: string;
@@ -56,6 +61,7 @@ function Field({
   required?: boolean;
   keyboardType?: 'default' | 'url';
   autoCapitalize?: 'sentences' | 'words' | 'none';
+  onFocus?: () => void;
 }) {
   return (
     <View style={styles.field}>
@@ -73,6 +79,7 @@ function Field({
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
+          onFocus={onFocus}
           textAlignVertical={multiline ? 'top' : 'center'}
           maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
           selectionColor={colors.primary}
@@ -114,6 +121,9 @@ function SectionLabel({ label }: { label: string }) {
 /* ─── Main Screen ────────────────────────────────────────────────────────── */
 export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'EditCompany'>) {
   const insets = useSafeAreaInsets();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const focusScrollTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const token = useAppSelector(state => state.auth.token);
   const { data: existing, refetch: refetchProfile } = useGetRecruiterProfileQuery();
   const [upsert, { isLoading }] = useUpsertRecruiterProfileMutation();
@@ -141,6 +151,26 @@ export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'
       setProfilePictureUrl(existing.profilePictureUrl  ?? '');
     }
   }, [existing]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+      focusScrollTimers.current.forEach(clearTimeout);
+    };
+  }, []);
+
+  // Android resizes the window after the keyboard animation starts. Scroll
+  // again after that resize so lower fields stay above the keyboard.
+  const revealLowerField = () => {
+    focusScrollTimers.current.forEach(clearTimeout);
+    focusScrollTimers.current = [
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120),
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 420),
+    ];
+  };
 
   // ── Pick an image from the device gallery ──
   const handlePickPicture = async () => {
@@ -228,7 +258,10 @@ export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'
   };
 
   return (
-    <View style={[styles.root, { paddingBottom: insets.bottom }]}>
+    <KeyboardAvoidingView
+      style={styles.keyboardRoot}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
 
       {/* ── Header ── */}
       <View style={[styles.header, { paddingTop: insets.top + vs(10) }]}>
@@ -248,9 +281,12 @@ export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'
       </View>
 
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.scroll}>
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        contentContainerStyle={[styles.scroll, keyboardVisible && styles.scrollKeyboard]}>
 
         {/* ── Profile picture section ── */}
         <View style={styles.picSection}>
@@ -328,6 +364,7 @@ export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'
           icon={<Globe size={scale(16)} color={companyWebsite ? colors.primary : colors.textMuted} />}
           keyboardType="url"
           autoCapitalize="none"
+          onFocus={revealLowerField}
         />
 
         {/* ── About ── */}
@@ -340,25 +377,30 @@ export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'
           placeholder="Tell candidates what your company does…"
           icon={<FileText size={scale(16)} color={companyDescription ? colors.primary : colors.textMuted} />}
           multiline
+          onFocus={revealLowerField}
         />
 
         <View style={{ height: vs(16) }} />
       </ScrollView>
 
       {/* ── Sticky save button ── */}
-      <View style={styles.footer}>
-        <AppButton
-          title="Save Profile"
-          onPress={handleSave}
-          loading={isLoading || isUploadingPicture}
-        />
-      </View>
+      {!keyboardVisible ? (
+        <View style={styles.footer}>
+          <AppButton
+            title="Save Profile"
+            onPress={handleSave}
+            loading={isLoading || isUploadingPicture}
+          />
+        </View>
+      ) : null}
     </View>
+    </KeyboardAvoidingView>
   );
 }
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  keyboardRoot: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.surface },
 
   /* Header */
@@ -379,7 +421,8 @@ const styles = StyleSheet.create({
   },
   headerText: { flex: 1, gap: vs(2) },
 
-  scroll: { paddingHorizontal: spacing.lg, paddingTop: vs(20) },
+  scroll: { paddingHorizontal: spacing.lg, paddingTop: vs(20), paddingBottom: vs(16) },
+  scrollKeyboard: { paddingBottom: vs(36) },
 
   /* Profile picture */
   picSection: { alignItems: 'center', marginBottom: vs(24) },

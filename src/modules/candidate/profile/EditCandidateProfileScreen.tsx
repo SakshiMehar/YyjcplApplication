@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -34,6 +36,7 @@ import type { DocumentPickerResponse } from '@react-native-documents/picker';
 import { AppButton, AppInput, AppText } from '../../../components/common';
 import Pressable from '../../../components/common/InteractivePressable';
 import { CandidateScreenProps } from '../../../navigation/types';
+import { useKeyboardVisible } from '../../../hooks/useKeyboardVisible';
 import { useAppSelector } from '../../../store/hooks';
 import { colors, font, MAX_FONT_MULTIPLIER, radius, scale, sizes, spacing, vs } from '../../../theme';
 import {
@@ -130,6 +133,7 @@ export default function EditCandidateProfileScreen({
   navigation,
 }: CandidateScreenProps<'EditCandidateProfile'>) {
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const token = useAppSelector(state => state.auth.token);
 
   const { data: existing, refetch: refetchProfile } = useGetJobSeekerProfileQuery();
@@ -313,7 +317,8 @@ export default function EditCandidateProfileScreen({
   });
 
   return (
-    <View style={[styles.root, { paddingBottom: insets.bottom }]}>
+    <KeyboardAvoidingView style={styles.keyboardRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
 
       {/* ── Header ── */}
       <View style={[styles.header, { paddingTop: insets.top + vs(10) }]}>
@@ -336,6 +341,8 @@ export default function EditCandidateProfileScreen({
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         contentContainerStyle={styles.scrollContent}>
 
         {/* ── Profile Picture ── */}
@@ -767,19 +774,23 @@ export default function EditCandidateProfileScreen({
       </ScrollView>
 
       {/* ── Sticky footer ── */}
-      <View style={styles.footer}>
-        <AppButton
-          title="Save Profile"
-          onPress={onSubmit}
-          loading={isLoading}
-        />
-      </View>
+      {!keyboardVisible ? (
+        <View style={styles.footer}>
+          <AppButton
+            title="Save Profile"
+            onPress={onSubmit}
+            loading={isLoading}
+          />
+        </View>
+      ) : null}
     </View>
+    </KeyboardAvoidingView>
   );
 }
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  keyboardRoot: { flex: 1 },
   root: {
     flex: 1,
     backgroundColor: colors.surface,

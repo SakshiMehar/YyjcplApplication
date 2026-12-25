@@ -8,6 +8,9 @@ import CandidateDetailsScreen from '../modules/recruiter/candidates/CandidateDet
 import CandidateSearchScreen from '../modules/recruiter/candidates/CandidateSearchScreen';
 import CompanyProfileScreen from '../modules/recruiter/company/CompanyProfileScreen';
 import EditCompanyScreen from '../modules/recruiter/company/EditCompanyScreen';
+import CompanyVerificationInfoScreen from '../modules/recruiter/company/CompanyVerificationInfoScreen';
+import RecruiterVerificationDocumentsScreen from '../modules/recruiter/company/RecruiterVerificationDocumentsScreen';
+import CompanyVerificationStatusScreen from '../modules/recruiter/company/CompanyVerificationStatusScreen';
 import RecruiterDashboardScreen from '../modules/recruiter/dashboard/RecruiterDashboardScreen';
 import RecruiterInterviewsScreen from '../modules/recruiter/interviews/RecruiterInterviewsScreen';
 import ScheduleInterviewScreen from '../modules/recruiter/interviews/ScheduleInterviewScreen';
@@ -77,6 +80,15 @@ export default function RecruiterNavigator() {
       <Stack.Screen name="ScheduleInterview" component={ScheduleInterviewScreen} />
       <Stack.Screen name="RecruiterInterviews" component={RecruiterInterviewsScreen} />
       <Stack.Screen name="EditCompany" component={EditCompanyScreen} />
+      <Stack.Screen name="CompanyVerificationInfo" component={CompanyVerificationInfoScreen} />
+      <Stack.Screen
+        name="RecruiterVerificationDocuments"
+        component={RecruiterVerificationDocumentsScreen}
+      />
+      <Stack.Screen
+        name="CompanyVerificationStatus"
+        component={CompanyVerificationStatusScreen}
+      />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
