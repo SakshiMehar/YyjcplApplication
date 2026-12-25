@@ -89,9 +89,9 @@ export default function MyResumesScreen({
           />
         </Card>
       ) : resumes.length ? (
-        resumes.map(resume => (
+        resumes.map((resume, index) => (
           <ResumeCard
-            key={resume.id}
+            key={`${resume.id}-${index}`}
             resume={resume}
             onOpen={() =>
               navigation.navigate('ResumePreview', { resumeId: resume.id })

@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { AppText } from '../../components/common';
 import Pressable from '../../components/common/InteractivePressable';
 import { colors, scale, sizes, spacing } from '../../theme';
+import { useThemeMode } from '../../theme/ThemeMode';
 
 export type AppHeaderProps = {
   title?: string;
@@ -13,10 +14,11 @@ export type AppHeaderProps = {
 
 export default function AppHeader({ title, showBack, right }: AppHeaderProps) {
   const navigation = useNavigation();
+  const { palette } = useThemeMode();
   const canGoBack = showBack ?? navigation.canGoBack();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: palette.background, borderBottomColor: palette.border }]}>
       <View style={styles.side}>
         {canGoBack ? (
           <Pressable onPress={navigation.goBack} hitSlop={scale(10)}>

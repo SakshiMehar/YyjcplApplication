@@ -237,9 +237,9 @@ export default function ResumeSectionEditorScreen({
       >
         {copy.description}
       </AppText>
-      {entries.map(entry => (
+      {entries.map((entry, index) => (
         <Card
-          key={entry.id}
+          key={`${entry.id}-${index}`}
           onPress={() => {
             setEditingId(entry.id);
             setValues(

@@ -217,7 +217,7 @@ export default function MyApplicationsScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <FlatList
         data={applications}
-        keyExtractor={(item, i) => String(item.applicationId ?? `${item.jobId}-${i}`)}
+        keyExtractor={(item, i) => `${item.applicationId ?? item.jobId ?? 'application'}-${i}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
         ItemSeparatorComponent={() => <View style={{ height: vs(14) }} />}

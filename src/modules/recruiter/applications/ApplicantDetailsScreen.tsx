@@ -347,7 +347,7 @@ export default function ApplicantDetailsScreen({
             <SectionTitle label="Work experience" />
             <View style={styles.card}>
               {candidateExperiences.map((item, index) => (
-                <React.Fragment key={item.id ?? `${item.title}-${index}`}>
+                <React.Fragment key={`${item.id ?? item.title ?? 'experience'}-${index}`}>
                   {index > 0 ? <RowDivider /> : null}
                   <View style={styles.historyItem}>
                     <AppText variant="bodyBold">{item.title}</AppText>
@@ -367,7 +367,7 @@ export default function ApplicantDetailsScreen({
             <SectionTitle label="Education" />
             <View style={styles.card}>
               {candidateEducation.map((item, index) => (
-                <React.Fragment key={item.id ?? `${item.degree}-${index}`}>
+                <React.Fragment key={`${item.id ?? item.degree ?? 'education'}-${index}`}>
                   {index > 0 ? <RowDivider /> : null}
                   <View style={styles.historyItem}>
                     <AppText variant="bodyBold">{item.degree}</AppText>

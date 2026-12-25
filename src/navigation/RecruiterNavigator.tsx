@@ -1,5 +1,5 @@
 import React from 'react';
-import { ImageBackground, StyleSheet } from 'react-native';
+import { ImageBackground, StyleSheet, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import ApplicantDetailsScreen from '../modules/recruiter/applications/ApplicantDetailsScreen';
@@ -7,6 +7,7 @@ import ApplicationsScreen from '../modules/recruiter/applications/ApplicationsSc
 import CandidateDetailsScreen from '../modules/recruiter/candidates/CandidateDetailsScreen';
 import CandidateSearchScreen from '../modules/recruiter/candidates/CandidateSearchScreen';
 import CompanyProfileScreen from '../modules/recruiter/company/CompanyProfileScreen';
+import CompanyInformationScreen from '../modules/recruiter/company/CompanyInformationScreen';
 import EditCompanyScreen from '../modules/recruiter/company/EditCompanyScreen';
 import CompanyVerificationInfoScreen from '../modules/recruiter/company/CompanyVerificationInfoScreen';
 import RecruiterVerificationDocumentsScreen from '../modules/recruiter/company/RecruiterVerificationDocumentsScreen';
@@ -30,39 +31,46 @@ import BlockedJobSeekersScreen from '../modules/recruiter/settings/BlockedJobSee
 import { BriefcaseBusiness, Building2, LayoutDashboard, Users } from 'lucide-react-native';
 import { tabOptions, useTabScreenOptions } from './tabBarOptions';
 import { RecruiterStackParamList, RecruiterTabParamList } from './types';
+import { useThemeMode } from '../theme/ThemeMode';
 
 const Tab = createBottomTabNavigator<RecruiterTabParamList>();
 const Stack = createNativeStackNavigator<RecruiterStackParamList>();
 
 function RecruiterTabs() {
   const tabScreenOptions = useTabScreenOptions();
-  return (
+  const { isDark, palette } = useThemeMode();
+  const tabs = (
+    <Tab.Navigator
+      screenOptions={{
+        ...tabScreenOptions,
+        sceneStyle: { backgroundColor: 'transparent' },
+      }}>
+      <Tab.Screen
+        name="RecruiterDashboard"
+        component={RecruiterDashboardScreen}
+        options={tabOptions('Dashboard', LayoutDashboard)}
+      />
+      <Tab.Screen name="MyJobs" component={MyJobsScreen} options={tabOptions('Jobs', BriefcaseBusiness)} />
+      <Tab.Screen
+        name="Applications"
+        component={ApplicationsScreen}
+        options={tabOptions('Applicants', Users)}
+      />
+      <Tab.Screen
+        name="CompanyProfile"
+        component={CompanyProfileScreen}
+        options={tabOptions('Profile', Building2)}
+      />
+    </Tab.Navigator>
+  );
+  return isDark ? (
+    <View style={[styles.tabsBackground, { backgroundColor: palette.background }]}>{tabs}</View>
+  ) : (
     <ImageBackground
       source={require('../assets/illustrations/interview screen.png')}
       resizeMode="cover"
       style={styles.tabsBackground}>
-      <Tab.Navigator
-        screenOptions={{
-          ...tabScreenOptions,
-          sceneStyle: { backgroundColor: 'transparent' },
-        }}>
-        <Tab.Screen
-          name="RecruiterDashboard"
-          component={RecruiterDashboardScreen}
-          options={tabOptions('Dashboard', LayoutDashboard)}
-        />
-        <Tab.Screen name="MyJobs" component={MyJobsScreen} options={tabOptions('Jobs', BriefcaseBusiness)} />
-        <Tab.Screen
-          name="Applications"
-          component={ApplicationsScreen}
-          options={tabOptions('Applicants', Users)}
-        />
-        <Tab.Screen
-          name="CompanyProfile"
-          component={CompanyProfileScreen}
-          options={tabOptions('Profile', Building2)}
-        />
-      </Tab.Navigator>
+      {tabs}
     </ImageBackground>
   );
 }
@@ -80,6 +88,7 @@ export default function RecruiterNavigator() {
       <Stack.Screen name="ScheduleInterview" component={ScheduleInterviewScreen} />
       <Stack.Screen name="RecruiterInterviews" component={RecruiterInterviewsScreen} />
       <Stack.Screen name="EditCompany" component={EditCompanyScreen} />
+      <Stack.Screen name="CompanyInformation" component={CompanyInformationScreen} />
       <Stack.Screen name="CompanyVerificationInfo" component={CompanyVerificationInfoScreen} />
       <Stack.Screen
         name="RecruiterVerificationDocuments"

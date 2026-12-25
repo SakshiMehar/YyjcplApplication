@@ -1,44 +1,46 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Check, CheckCircle2, Circle, Clock3, Info, ShieldCheck } from 'lucide-react-native';
-import { AppButton, AppText, Card } from '../../../components/common';
+import { CheckCircle2, FileText, Headset, Info, Layers3, Mail, ShieldCheck } from 'lucide-react-native';
+import { AppButton, AppText } from '../../../components/common';
+import InteractivePressable from '../../../components/common/InteractivePressable';
 import ScreenLayout from '../../../layout/ScreenLayout';
 import { RecruiterScreenProps } from '../../../navigation/types';
+import { useAppSelector } from '../../../store/hooks';
+import { colors, radius, scale, spacing, vs } from '../../../theme';
 import {
   useGetRecruiterProfileQuery,
   useGetRecruiterVerificationDocumentsQuery,
 } from '../api/recruiterApi';
-import { colors, radius, scale, spacing, vs } from '../../../theme';
 
-function StatusStep({
-  title,
-  description,
-  state,
-  last = false,
-}: {
-  title: string;
-  description: string;
-  state: 'complete' | 'pending';
-  last?: boolean;
-}) {
-  const complete = state === 'complete';
+type StatusName = 'Verified' | 'Under review' | 'Not verified' | 'Rejected';
+
+function statusTone(status: StatusName) {
+  switch (status) {
+    case 'Verified': return { foreground: colors.success, background: '#EAF7EE' };
+    case 'Under review': return { foreground: colors.warning, background: '#FFF1E6' };
+    case 'Rejected': return { foreground: colors.danger, background: '#FDECEC' };
+    default: return { foreground: colors.textSecondary, background: '#F1F0EF' };
+  }
+}
+
+function StatusBadge({ status }: { status: StatusName }) {
+  const tone = statusTone(status);
   return (
-    <View style={styles.step}>
-      <View style={styles.stepRail}>
-        <View style={[styles.stepMarker, complete ? styles.stepMarkerComplete : styles.stepMarkerPending]}>
-          {complete ? (
-            <Check size={scale(13)} color={colors.background} strokeWidth={3} />
-          ) : (
-            <Circle size={scale(12)} color={colors.primary} fill={colors.background} />
-          )}
-        </View>
-        {!last ? <View style={[styles.stepLine, complete && styles.stepLineComplete]} /> : null}
-      </View>
-      <View style={styles.stepCopy}>
-        <AppText variant="bodyBold">{title}</AppText>
-        <AppText variant="caption" color="textSecondary" style={styles.stepDescription}>
-          {description}
-        </AppText>
+    <View style={[styles.badge, { backgroundColor: tone.background }]}>
+      <AppText variant="caption" style={{ color: tone.foreground, fontWeight: '700' }}>{status}</AppText>
+    </View>
+  );
+}
+
+function VerificationRow({ icon, label, status }: { icon: React.ReactNode; label: string; status: string }) {
+  const isVerified = status === 'Verified';
+  return (
+    <View style={styles.detailRow}>
+      <View style={styles.rowIcon}>{icon}</View>
+      <AppText variant="body" style={styles.rowLabel}>{label}</AppText>
+      <View style={styles.rowStatus}>
+        {isVerified ? <CheckCircle2 size={scale(17)} color={colors.success} /> : null}
+        <AppText variant="caption" style={{ color: isVerified ? colors.success : colors.textSecondary, fontWeight: '600' }}>{status}</AppText>
       </View>
     </View>
   );
@@ -49,151 +51,137 @@ export default function CompanyVerificationStatusScreen({
 }: RecruiterScreenProps<'CompanyVerificationStatus'>) {
   const { data: profile } = useGetRecruiterProfileQuery(undefined, { refetchOnMountOrArgChange: true });
   const { data: documents } = useGetRecruiterVerificationDocumentsQuery(undefined, { refetchOnMountOrArgChange: true });
+  const user = useAppSelector(state => state.auth.user);
   const reviewStatus = profile?.reviewStatus?.trim().toUpperCase();
   const verified = profile?.verified === true;
-  // The document endpoint is the source of truth when available. A review status
-  // alone must never imply that the recruiter uploaded the required documents.
-  const documentsSubmitted = documents
+  const documentsComplete = documents
     ? documents.length === 4 && documents.every(document => document.uploaded)
     : profile?.verificationComplete === true;
-  const submissionComplete = documentsSubmitted || verified;
-  const rejected = submissionComplete && reviewStatus === 'REJECTED';
-  const underReview =
-    submissionComplete && ['PENDING', 'UNDER_REVIEW', 'IN_REVIEW', 'SUBMITTED'].includes(reviewStatus ?? '');
-  const title = verified
-    ? 'Company verified'
-    : rejected
-      ? 'Verification needs changes'
-      : underReview
-        ? 'Under review'
-        : submissionComplete
-          ? 'Documents submitted'
-          : 'Verification not submitted';
-  const subtitle = verified
-    ? 'Your company has been verified. Your verified status is now active.'
-    : rejected
-      ? 'Your verification was not approved. Please contact support for the required next steps.'
-      : underReview
-        ? 'Your company documents are being reviewed by the verification team.'
-        : documentsSubmitted
-          ? 'Your required company documents are uploaded. The verification team can now review them.'
-          : 'Upload all four required company documents to start verification.';
+  const rejected = !verified && documentsComplete && reviewStatus === 'REJECTED';
+  const underReview = !verified && documentsComplete && ['PENDING', 'UNDER_REVIEW', 'IN_REVIEW', 'SUBMITTED'].includes(reviewStatus ?? '');
+  const status: StatusName = verified ? 'Verified' : rejected ? 'Rejected' : underReview ? 'Under review' : 'Not verified';
+  const uploadedCount = documents?.filter(document => document.uploaded).length ?? (profile?.verificationComplete ? 4 : 0);
+  const tone = statusTone(status);
+
+  const primaryAction = () => {
+    if (status === 'Verified') {
+      navigation.navigate('RaiseComplaint');
+    } else if (documentsComplete) {
+      navigation.navigate('RecruiterVerificationDocuments');
+    } else {
+      navigation.navigate('CompanyVerificationInfo');
+    }
+  };
+  const actionTitle = status === 'Verified'
+    ? 'Contact support'
+    : status === 'Under review'
+      ? 'View submitted documents'
+      : status === 'Rejected'
+        ? 'Update documents'
+        : 'Start verification';
+  const summary = status === 'Verified'
+    ? 'Your verification review is complete.'
+    : status === 'Under review'
+      ? 'Your company documents are being reviewed.'
+      : status === 'Rejected'
+        ? 'The admin review requires changes to your verification documents.'
+        : documentsComplete
+          ? 'Your documents are uploaded and waiting for the admin review.'
+          : 'Upload the required business documents to request company verification.';
 
   return (
     <ScreenLayout
-      title="Verification Status"
+      title="Company verification"
       showBack
       scroll
       padded
-      footer={
-        <AppButton
-          title="Back to profile"
-          onPress={() => navigation.navigate('RecruiterTabs', { screen: 'CompanyProfile' })}
-        />
-      }>
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <ShieldCheck size={scale(54)} color={colors.primary} strokeWidth={1.7} />
-          <View style={styles.clockBadge}>
-            <Clock3 size={scale(20)} color={colors.primary} />
-          </View>
+      footer={status !== 'Verified' ? <AppButton title={actionTitle} onPress={primaryAction} /> : undefined}>
+      <View style={[styles.statusBanner, { borderColor: tone.foreground, backgroundColor: tone.background }]}>
+        <ShieldCheck size={scale(38)} color={tone.foreground} strokeWidth={1.8} />
+        <View style={styles.bannerDivider} />
+        <View style={styles.bannerText}>
+          <AppText variant="h3" style={{ color: tone.foreground }}>
+            {status === 'Verified' ? 'Company verified' : status}
+          </AppText>
+          <AppText variant="body" color="textSecondary">{summary}</AppText>
         </View>
-        <AppText variant="h1" style={styles.title}>{title}</AppText>
-        <AppText color="textSecondary" align="center" style={styles.subtitle}>
-          {subtitle}
-        </AppText>
       </View>
 
-      <Card style={styles.timelineCard}>
-        <StatusStep
-          title="Documents uploaded"
-        description={submissionComplete ? 'All four required company documents are on file.' : 'Upload all four required company documents.'}
-        state={submissionComplete ? 'complete' : 'pending'}
+      <AppText variant="h3" style={styles.sectionTitle}>Verification details</AppText>
+      <View style={styles.rows}>
+        <VerificationRow
+          icon={<FileText size={scale(20)} color={colors.text} />}
+          label="Company identity"
+          status={status === 'Verified' ? 'Verified' : profile?.companyName?.trim() ? 'Submitted' : 'Not provided'}
         />
-        <StatusStep
-        title={verified || rejected ? 'Review complete' : underReview ? 'In review' : submissionComplete ? 'Review pending' : 'Review not started'}
-        description={verified ? 'The verification team approved your company.' : rejected ? 'The verification team requires changes.' : underReview ? 'The verification team is reviewing your documents.' : submissionComplete ? 'The verification team has not returned a review status yet.' : 'Upload all four required documents before review can begin.'}
-          state={verified || rejected || underReview ? 'complete' : 'pending'}
+        <VerificationRow
+          icon={<Layers3 size={scale(20)} color={colors.text} />}
+          label="Business documents"
+          status={status === 'Verified' ? 'Verified' : status === 'Rejected' ? 'Rejected' : `${uploadedCount} of 4 uploaded`}
         />
-        <StatusStep
-          title="Decision"
-          description={verified ? 'Your company is verified.' : rejected ? 'Your company was not approved.' : 'Your verification result will appear here when available.'}
-          state={verified || rejected ? 'complete' : 'pending'}
-          last
+      </View>
+
+      <AppText variant="h3" style={[styles.sectionTitle, styles.contactTitle]}>Contact verification</AppText>
+      <View style={styles.rows}>
+        <VerificationRow
+          icon={<Mail size={scale(20)} color={colors.text} />}
+          label={user?.email || 'Registered email'}
+          status={user?.emailVerified ? 'Verified' : 'Not verified'}
         />
-      </Card>
+      </View>
 
       <View style={styles.notice}>
-        <Info size={scale(21)} color={colors.textSecondary} />
-          <AppText variant="caption" color="textSecondary" style={styles.noticeText}>
-          You can check back here for updates. The app shows the latest verification status from your profile.
+        <Info size={scale(19)} color={colors.textSecondary} />
+        <AppText variant="caption" color="textSecondary" style={styles.noticeText}>
+          Verification status is updated from the recruiter profile after an admin reviews your submission.
         </AppText>
       </View>
 
-      {submissionComplete && (
-        <View style={styles.successMark}>
-          <CheckCircle2 size={scale(18)} color={colors.success} />
-          <AppText variant="caption" style={styles.successText}>Submission complete</AppText>
-        </View>
-      )}
+      <View style={styles.supportBlock}>
+        <Headset size={scale(20)} color={colors.primary} />
+        <AppText variant="caption" color="textSecondary" style={styles.supportText}>
+          Need help with your company verification?
+        </AppText>
+        <InteractivePressable
+          onPress={() => navigation.navigate('RaiseComplaint')}
+          accessibilityRole="button"
+          accessibilityLabel="Contact company support"
+          style={({ pressed }) => [styles.supportButton, pressed && styles.supportButtonPressed]}>
+          <Headset size={scale(16)} color={colors.primaryDark} />
+          <AppText variant="caption" style={styles.supportButtonText}>Contact support</AppText>
+        </InteractivePressable>
+      </View>
     </ScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', paddingTop: vs(24), paddingBottom: vs(22) },
-  heroIcon: {
-    width: scale(120),
-    height: scale(120),
-    borderRadius: scale(60),
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
+  statusBanner: {
+    minHeight: vs(92), flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    padding: spacing.md, borderWidth: 1, borderRadius: radius.md,
   },
-  clockBadge: {
-    position: 'absolute',
-    right: scale(9),
-    bottom: scale(12),
-    width: scale(38),
-    height: scale(38),
-    borderRadius: scale(19),
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.primarySoft,
+  bannerDivider: { alignSelf: 'stretch', width: 1, backgroundColor: colors.primarySoft },
+  bannerText: { flex: 1, gap: vs(3) },
+  sectionTitle: { marginTop: spacing.xl, marginBottom: spacing.sm },
+  rows: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  detailRow: {
+    minHeight: vs(50), flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
-  title: { textAlign: 'center', marginBottom: spacing.xs },
-  subtitle: { lineHeight: 22, maxWidth: scale(330) },
-  timelineCard: { paddingVertical: spacing.lg, borderRadius: radius.lg },
-  step: { flexDirection: 'row', minHeight: vs(76) },
-  stepRail: { width: scale(30), alignItems: 'center' },
-  stepMarker: {
-    width: scale(25),
-    height: scale(25),
-    borderRadius: scale(13),
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
+  rowIcon: { width: scale(28), alignItems: 'flex-start' },
+  rowLabel: { flex: 1 },
+  rowStatus: { flexDirection: 'row', alignItems: 'center', gap: scale(5) },
+  badge: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: vs(4) },
+  contactTitle: { marginTop: spacing.xl },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.xl },
+  noticeText: { flex: 1, lineHeight: vs(19) },
+  supportBlock: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.lg },
+  supportText: { flex: 1, minWidth: scale(145) },
+  supportButton: {
+    minHeight: vs(40), flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: scale(6), paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.primary,
+    borderRadius: radius.md, backgroundColor: colors.background,
   },
-  stepMarkerComplete: { backgroundColor: colors.success },
-  stepMarkerPending: { backgroundColor: colors.background, borderWidth: 2, borderColor: colors.primary },
-  stepLine: { width: 2, flex: 1, backgroundColor: '#D8D5D3', marginVertical: vs(3) },
-  stepLineComplete: { backgroundColor: colors.success },
-  stepCopy: { flex: 1, paddingLeft: spacing.sm, paddingBottom: spacing.md },
-  stepDescription: { marginTop: vs(3), lineHeight: 19 },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    padding: spacing.md,
-    marginTop: spacing.xs,
-    marginBottom: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  noticeText: { flex: 1, lineHeight: 19 },
-  successMark: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, marginBottom: spacing.md },
-  successText: { color: colors.success, fontWeight: '700' },
+  supportButtonPressed: { opacity: 0.72 },
+  supportButtonText: { color: colors.primaryDark, fontWeight: '700' },
 });

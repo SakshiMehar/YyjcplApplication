@@ -163,7 +163,7 @@ export default function SavedJobsScreen() {
       ) : (
         <FlatList
           data={jobs}
-          keyExtractor={job => job.id}
+          keyExtractor={(job, index) => `${job.id}-${index}`}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           refreshControl={

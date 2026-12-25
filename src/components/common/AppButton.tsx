@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, ViewStyle } from 'react-native';
 import { colors, ColorName, gradientPresets, radius, shadows, sizes, spacing } from '../../theme';
 import AppText from './AppText';
 import Pressable from './InteractivePressable';
+import { useThemeMode } from '../../theme/ThemeMode';
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'onDark';
 
@@ -30,6 +31,7 @@ export default function AppButton({
   disabled,
   style,
 }: Props) {
+  const { palette } = useThemeMode();
   const textColor = TEXT_COLOR[variant];
   return (
     <Pressable
@@ -39,6 +41,7 @@ export default function AppButton({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
+        variant === 'outline' && { backgroundColor: palette.background },
         (disabled || loading) && styles.disabled,
         pressed && styles.pressed,
         style,

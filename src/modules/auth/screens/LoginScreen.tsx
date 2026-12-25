@@ -118,8 +118,8 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       Alert.alert('Login failed', 'The server did not return a session token.');
       return;
     }
-    if (__DEV__ && user.role === USER_ROLES.CANDIDATE) {
-      console.log('[Auth] Job seeker token:', token);
+    if (__DEV__) {
+      console.log('[Auth] Login token:', token);
     }
     await saveAuthSession(token, user);
     await clearAccountBlockedMarker();
@@ -179,7 +179,6 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       : `email:${id.toLowerCase()}`;
     try {
       const fcmFields = await getFcmLoginFields();
-      // the response is printed to the terminal by the API layer (npm run logs)
       const { token, user, accountDeactivated, accountBlocked } = await passwordLogin({ ...body, ...fcmFields }).unwrap();
       if (accountBlocked || user.isBlocked) {
         Alert.alert('Account blocked', ADMIN_BLOCKED_ACCOUNT_MESSAGE);

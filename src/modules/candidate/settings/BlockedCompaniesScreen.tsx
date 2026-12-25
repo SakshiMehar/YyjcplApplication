@@ -193,9 +193,9 @@ export default function BlockedCompaniesScreen() {
           {/* ── Suggestions dropdown ── */}
           {showSuggestions && suggestions.length > 0 && (
             <View style={styles.suggestions}>
-              {suggestions.map(c => (
+              {suggestions.map((c, index) => (
                 <Pressable
-                  key={c.id}
+                  key={`${c.id}-${index}`}
                   onPress={() => handleBlock(c.id, c.name)}
                   disabled={isBlocking}
                   style={({ pressed }) => [styles.suggestionItem, pressed && { backgroundColor: colors.surface }]}

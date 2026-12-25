@@ -67,8 +67,8 @@ export default function ResumeTemplateLayout({
       ) : null}
       {resume.experience.length ? (
         <ResumeSection title="Experience" accent={accent}>
-          {resume.experience.map(item => (
-            <View key={item.id} style={styles.entry}>
+          {resume.experience.map((item, index) => (
+            <View key={`${item.id}-${index}`} style={styles.entry}>
               <AppText variant="bodyBold">
                 {item.role || item.title || 'Position'}
                 {item.company ? ` · ${item.company}` : ''}
@@ -92,8 +92,8 @@ export default function ResumeTemplateLayout({
       ) : null}
       {resume.education.length ? (
         <ResumeSection title="Education" accent={accent}>
-          {resume.education.map(item => (
-            <View key={item.id} style={styles.entry}>
+          {resume.education.map((item, index) => (
+            <View key={`${item.id}-${index}`} style={styles.entry}>
               <AppText variant="bodyBold">
                 {item.degree || 'Degree'}
                 {item.institution ? ` · ${item.institution}` : ''}
@@ -114,8 +114,8 @@ export default function ResumeTemplateLayout({
       ) : null}
       {resume.projects.length ? (
         <ResumeSection title="Projects" accent={accent}>
-          {resume.projects.map(item => (
-            <View key={item.id} style={styles.entry}>
+          {resume.projects.map((item, index) => (
+            <View key={`${item.id}-${index}`} style={styles.entry}>
               <AppText variant="bodyBold">
                 {item.name || 'Project'}
                 {item.link ? ` · ${item.link}` : ''}
@@ -131,8 +131,8 @@ export default function ResumeTemplateLayout({
       ) : null}
       {resume.certifications.length ? (
         <ResumeSection title="Certifications" accent={accent}>
-          {resume.certifications.map(item => (
-            <View key={item.id} style={styles.entry}>
+          {resume.certifications.map((item, index) => (
+            <View key={`${item.id}-${index}`} style={styles.entry}>
               <AppText variant="bodyBold">
                 {item.name || 'Certification'}
               </AppText>

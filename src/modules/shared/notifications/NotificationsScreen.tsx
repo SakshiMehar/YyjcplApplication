@@ -26,7 +26,6 @@ import { colors, font, radius, scale, spacing, vs } from '../../../theme';
 import {
   useGetNotificationsQuery,
   useMarkNotificationReadMutation,
-  useMarkAllNotificationsReadMutation,
 } from '../api/sharedApi';
 import { AppNotification } from '../../../types/models';
 import { timeAgo } from '../../../utils/format';
@@ -212,7 +211,6 @@ export default function NotificationsScreen() {
   );
 
   const [markRead] = useMarkNotificationReadMutation();
-  const [markAllRead] = useMarkAllNotificationsReadMutation();
   const role = useAppSelector(state => state.auth.user?.role);
 
   const [isMarkingAll, setIsMarkingAll] = useState(false);
@@ -251,10 +249,32 @@ export default function NotificationsScreen() {
     }
 
     setIsMarkingAll(true);
+    let markedCount = 0;
     try {
-      await markAllRead().unwrap();
-    } catch {
-      Alert.alert('Could not mark notifications as read', 'Please try again.');
+      // Use the documented per-notification endpoint rather than the unsupported
+      // /notifications/read-all route, which is not part of the backend contract.
+      for (const item of unread) {
+        await markRead(item.id).unwrap();
+        markedCount += 1;
+      }
+    } catch (error) {
+      const failure = getRequestFailure(error);
+      if (__DEV__) {
+        console.warn('[Notifications] Mark-all request failed.', {
+          markedCount,
+          totalUnread: unread.length,
+          status: failure.status,
+          message: failure.message,
+        });
+      }
+      await refetch();
+      const statusText = failure.status ? ` (HTTP ${failure.status})` : '';
+      Alert.alert(
+        markedCount ? 'Some notifications were marked as read' : 'Could not mark notifications as read',
+        markedCount
+          ? `${markedCount} of ${unread.length} notifications were marked as read. ${failure.message}${statusText}`
+          : `${failure.message}${statusText}`,
+      );
     } finally {
       setIsMarkingAll(false);
     }
@@ -305,7 +325,7 @@ export default function NotificationsScreen() {
       ) : (
         <FlatList
           data={notifications}
-          keyExtractor={item => String(item.id)}
+          keyExtractor={(item, index) => `${item.id}-${index}`}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
           ItemSeparatorComponent={() => <View style={styles.separator} />}

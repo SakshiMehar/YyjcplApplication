@@ -23,17 +23,20 @@ import {
   Star,
 } from 'lucide-react-native';
 import { AppText, UserAvatar } from '../../../components/common';
+import ThemeToggleButton from '../../../components/common/ThemeToggleButton';
 import { AnimatedNumber, Appear, Floating, Tilt3D } from '../../../components/animated';
 import { RecruiterStackParamList, RecruiterTabParamList } from '../../../navigation/types';
 import { getPendingCompany } from '../../../services/secureStorage';
 import { colors, font, gradientPresets, radius, scale, spacing, vs } from '../../../theme';
+import { useThemeMode } from '../../../theme/ThemeMode';
 import { useGetNotificationsQuery } from '../../shared/api/sharedApi';
 import {
-  useGetActiveJobsCountQuery,
   useGetApplicationsCountQuery,
   useGetRecruiterProfileQuery,
   useGetJobApplicationsQuery,
+  useGetActiveJobsCountQuery,
   useGetJobsCountQuery,
+  useGetMyJobsQuery,
   useGetShortlistedCountQuery,
   RecruiterApplication,
 } from '../api/recruiterApi';
@@ -82,18 +85,19 @@ function StatCard({
   label: string; value?: number; icon: React.ReactNode;
   bg: string; iconColor: string; change?: string; onPress?: () => void;
 }) {
+  const { palette, isDark } = useThemeMode();
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.statCard, { backgroundColor: bg }]}
+      style={[styles.statCard, { backgroundColor: isDark ? palette.surface : bg, borderColor: palette.border }]}
       accessibilityRole="button">
       <View style={styles.statTop}>
         <View style={[styles.statIconWrap, { backgroundColor: `${iconColor}20` }]}>
           {icon}
         </View>
-        <AppText variant="caption" color="textSecondary">{label}</AppText>
+        <AppText variant="caption" style={{ color: palette.textSecondary }}>{label}</AppText>
       </View>
-      <AnimatedNumber value={value ?? 0} style={styles.statValue} />
+      <AnimatedNumber value={value ?? 0} style={[styles.statValue, { color: palette.text }]} />
       <View style={styles.statBottom}>
         {change ? (
           <View style={styles.statChangeRow}>
@@ -108,6 +112,7 @@ function StatCard({
 
 /* ─── Recent Application Row ─────────────────────────────────────────────── */
 function AppRow({ app, onPress }: { app: RecruiterApplication; onPress: () => void }) {
+  const { palette } = useThemeMode();
   const profile = app.jobSeekerProfile;
   const name = profile?.name ?? app.applicantName ?? app.jobSeekerName ?? `#${app.jobSeekerId}`;
   const role = app.job?.role ?? profile?.headline ?? '—';
@@ -123,7 +128,7 @@ function AppRow({ app, onPress }: { app: RecruiterApplication; onPress: () => vo
         <AppText variant="bodyBold" numberOfLines={1}>{name}</AppText>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>{role}</AppText>
         <View style={styles.appMeta}>
-          <Clock size={scale(11)} color={colors.textMuted} />
+          <Clock size={scale(11)} color={palette.textMuted} />
           <AppText variant="caption" color="textMuted">
             {timeAgo(app.appliedAt)}
           </AppText>
@@ -145,6 +150,7 @@ function AppRow({ app, onPress }: { app: RecruiterApplication; onPress: () => vo
 export default function RecruiterDashboardScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
+  const { palette, isDark } = useThemeMode();
 
   const [pendingName, setPendingName] = useState<string | null>(null);
   useEffect(() => {
@@ -155,7 +161,9 @@ export default function RecruiterDashboardScreen() {
 
   const { data: recruiterProfile }                      = useGetRecruiterProfileQuery();
   const { data: totalJobs }                             = useGetJobsCountQuery();
-  const { data: activeJobs }                            = useGetActiveJobsCountQuery();
+  const { data: recruiterJobs = [] }                    = useGetMyJobsQuery();
+  const { data: activeJobsFromApi }                     = useGetActiveJobsCountQuery();
+  const activeJobs = activeJobsFromApi ?? recruiterJobs.filter(job => job.status?.trim().toUpperCase() === 'ACTIVE').length;
   const { data: appsCount }                             = useGetApplicationsCountQuery();
   const { data: shortlistedCount }                      = useGetShortlistedCountQuery();
   const { data: applications = [], isLoading: appsLoading } = useGetJobApplicationsQuery();
@@ -173,30 +181,33 @@ export default function RecruiterDashboardScreen() {
   const greet = h < 12 ? 'Good Morning,' : h < 17 ? 'Good Afternoon,' : 'Good Evening,';
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={[styles.root, { paddingTop: insets.top, backgroundColor: palette.surface }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + vs(24) }]}>
 
         {/* ── Hero ── */}
         <Tilt3D float style={styles.heroTilt}>
-        <View style={styles.heroCard}>
+        <View style={[styles.heroCard, isDark && { backgroundColor: palette.surface, backgroundImage: undefined, borderColor: palette.border }]}>
           {/* Top bar inside the card */}
           <View style={styles.topBar}>
             <Pressable
               onPress={() => navigation.navigate('CandidateSearch')}
-              style={styles.searchBtn}
-              accessibilityLabel="Search candidates"
+              style={[styles.searchBtn, isDark && styles.darkHeaderAction]}
+              accessibilityLabel="Search jobs and candidates"
               accessibilityRole="button">
-              <Search size={scale(20)} color={colors.text} />
+              <Search size={scale(20)} color={palette.text} />
             </Pressable>
-            <Pressable
-              onPress={() => navigation.navigate('Notifications')}
-              style={styles.bellBtn}
-              accessibilityLabel="Notifications">
-              <Bell size={scale(20)} color={colors.text} />
-              {hasUnread ? <View style={styles.bellDot} /> : null}
-            </Pressable>
+            <View style={styles.headerActions}>
+              <ThemeToggleButton />
+              <Pressable
+                onPress={() => navigation.navigate('Notifications')}
+                style={[styles.bellBtn, isDark && styles.darkHeaderAction]}
+                accessibilityLabel="Notifications">
+                <Bell size={scale(20)} color={palette.text} />
+                {hasUnread ? <View style={styles.bellDot} /> : null}
+              </Pressable>
+            </View>
           </View>
 
           {/* Hero content: text left, illustration right */}
@@ -301,7 +312,7 @@ export default function RecruiterDashboardScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.appCard}>
+          <View style={[styles.appCard, isDark && { backgroundColor: palette.surface, borderColor: palette.border }]}>
             {appsLoading ? (
               <SkeletonList count={3} style={styles.skeletonInCard} />
             ) : recentApps.length === 0 ? (
@@ -312,7 +323,7 @@ export default function RecruiterDashboardScreen() {
               </View>
             ) : (
               recentApps.map((app, i) => (
-                <Appear key={String(app.applicationId)} index={i} delay={200}>
+                <Appear key={`${app.applicationId}-${app.jobId}-${app.jobSeekerId}-${i}`} index={i} delay={200}>
                   {i > 0 ? <View style={styles.appDivider} /> : null}
                   <AppRow
                     app={app}
@@ -355,6 +366,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: vs(12),
   },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   heroContent: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -375,6 +387,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center', position: 'relative',
   },
+  darkHeaderAction: {
+    backgroundColor: '#17191E',
+    borderColor: '#3B3F48',
+  },
   bellDot: {
     position: 'absolute', top: scale(7), right: scale(7),
     width: scale(8), height: scale(8), borderRadius: scale(4),
@@ -384,7 +400,6 @@ const styles = StyleSheet.create({
   companyName: {
     fontSize: font(24),
     fontWeight: '800',
-    color: colors.text,
     lineHeight: vs(30),
     marginBottom: vs(8),
   },
@@ -412,6 +427,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: scale(8),
     elevation: 3,
+    borderWidth: 1,
   },
   statTop: {
     flexDirection: 'row',
@@ -423,7 +439,7 @@ const styles = StyleSheet.create({
     width: scale(38), height: scale(38), borderRadius: scale(10),
     alignItems: 'center', justifyContent: 'center',
   },
-  statValue: { fontSize: font(28), fontWeight: '800', color: colors.text, marginBottom: vs(8) },
+  statValue: { fontSize: font(28), fontWeight: '800', marginBottom: vs(8) },
   statBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   statChangeRow: { flexDirection: 'row', alignItems: 'center' },
   statChange: { fontSize: font(12), fontWeight: '700' },

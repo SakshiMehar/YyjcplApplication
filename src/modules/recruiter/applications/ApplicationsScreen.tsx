@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, UserAvatar } from '../../../components/common';
 import { RecruiterStackParamList } from '../../../navigation/types';
 import { colors, font, MAX_FONT_MULTIPLIER, radius, scale, spacing, vs } from '../../../theme';
+import { useThemeMode } from '../../../theme/ThemeMode';
 import { RecruiterApplication, useGetJobApplicationsQuery } from '../api/recruiterApi';
 
 type Nav = NativeStackNavigationProp<RecruiterStackParamList>;
@@ -57,12 +58,13 @@ function HeaderStat({ value, label, color }: { value: number; label: string; col
 const FILTERS = ['All', 'Applied', 'Shortlisted', 'Interview', 'Selected'];
 
 function FilterTab({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { palette } = useThemeMode();
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.filterTab, active && styles.filterTabActive]}
+      style={[styles.filterTab, { backgroundColor: active ? colors.primary : palette.surface, borderColor: active ? colors.primary : palette.border }, active && styles.filterTabActive]}
       accessibilityRole="button">
-      <AppText variant="caption" style={[styles.filterTabText, active && styles.filterTabTextActive]}>
+      <AppText variant="caption" style={[styles.filterTabText, { color: active ? colors.textOnPrimary : palette.textSecondary }, active && styles.filterTabTextActive]}>
         {label}
       </AppText>
     </Pressable>
@@ -71,6 +73,7 @@ function FilterTab({ label, active, onPress }: { label: string; active: boolean;
 
 /* ─── Application card ───────────────────────────────────────────────────── */
 function AppCard({ item, onPress }: { item: RecruiterApplication; onPress: () => void }) {
+  const { palette } = useThemeMode();
   const profile = item.jobSeekerProfile;
   const name = profile?.name ?? item.applicantName ?? item.jobSeekerName ?? `Applicant #${item.jobSeekerId}`;
   const si = getStatus(item.status);
@@ -86,7 +89,7 @@ function AppCard({ item, onPress }: { item: RecruiterApplication; onPress: () =>
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, { backgroundColor: palette.surface, borderColor: palette.border }, pressed && styles.cardPressed]}
       accessibilityRole="button">
 
       {/* Top: avatar + info + status */}
@@ -163,6 +166,7 @@ function AppCard({ item, onPress }: { item: RecruiterApplication; onPress: () =>
 
 /* ─── Main Screen ────────────────────────────────────────────────────────── */
 export default function ApplicationsScreen() {
+  const { palette } = useThemeMode();
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
@@ -203,10 +207,10 @@ export default function ApplicationsScreen() {
   }, [applications, activeFilter, search]);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={[styles.root, { paddingTop: insets.top, backgroundColor: palette.background }]}>
       <FlatList
         data={filtered}
-        keyExtractor={item => String(item.applicationId)}
+        keyExtractor={(item, index) => `${item.applicationId}-${item.jobId}-${item.jobSeekerId}-${index}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
         ItemSeparatorComponent={() => <View style={{ height: vs(14) }} />}
@@ -255,14 +259,14 @@ export default function ApplicationsScreen() {
 
             {/* ── Search bar ── */}
             <View style={styles.searchWrap}>
-              <View style={styles.searchBox}>
+              <View style={[styles.searchBox, { backgroundColor: palette.surface, borderColor: palette.border }]}>
                 <View style={styles.searchIconSurface}><Search size={scale(15)} color={colors.primary} /></View>
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
                   placeholder="Search applicant or role…"
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.searchInput}
+                  placeholderTextColor={palette.textMuted}
+                  style={[styles.searchInput, { color: palette.text }]}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
                   selectionColor={colors.primary}
                   cursorColor={colors.primary}
@@ -324,7 +328,7 @@ export default function ApplicationsScreen() {
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent' },
+  root: { flex: 1, backgroundColor: colors.background },
 
   /* Hero */
   heroShadow: {
@@ -438,7 +442,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   filterTabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  filterTabText: { color: colors.textSecondary, fontWeight: '600' },
+  filterTabText: { fontWeight: '600' },
   filterTabTextActive: { color: colors.textOnPrimary },
 
   /* Count */
@@ -450,7 +454,7 @@ const styles = StyleSheet.create({
 
   /* Card */
   card: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.border,
     padding: spacing.lg,

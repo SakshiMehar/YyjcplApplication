@@ -89,6 +89,7 @@ export type RecruiterStackParamList = SharedRoutes & {
   ScheduleInterview: { applicationId: ID };
   RecruiterInterviews: undefined;
   EditCompany: undefined;
+  CompanyInformation: undefined;
   CompanyVerificationInfo: undefined;
   RecruiterVerificationDocuments: undefined;
   CompanyVerificationStatus: undefined;

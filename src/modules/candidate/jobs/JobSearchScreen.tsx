@@ -412,7 +412,7 @@ export default function JobSearchScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <FlatList
         data={listJobs}
-        keyExtractor={item => item.id}
+        keyExtractor={(item, index) => `${item.id}-${index}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
         ItemSeparatorComponent={() => <View style={{ height: vs(14) }} />}

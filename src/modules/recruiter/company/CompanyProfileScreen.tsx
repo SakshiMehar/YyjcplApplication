@@ -12,6 +12,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Bell,
   Building2,
+  CheckCircle2,
   ChevronRight,
   CircleHelp,
   LogOut,
@@ -26,6 +27,7 @@ import { RecruiterStackParamList } from '../../../navigation/types';
 import { useAppLogout } from '../../auth/hooks/useAppLogout';
 import { useAppSelector } from '../../../store/hooks';
 import { colors, font, radius, scale, spacing, vs } from '../../../theme';
+import { useThemeMode } from '../../../theme/ThemeMode';
 import {
   getProfilePictureHeaders,
   resolveProfilePictureUrl,
@@ -41,11 +43,36 @@ import {
 type Nav = NativeStackNavigationProp<RecruiterStackParamList>;
 
 function Metric({ value, label }: { value?: number; label: string }) {
+  const { palette } = useThemeMode();
   return (
     <View style={styles.metric}>
-      <AppText style={styles.metricValue}>{value ?? '–'}</AppText>
+      <AppText style={[styles.metricValue, { color: palette.text }]}>{value ?? '–'}</AppText>
       <AppText variant="caption" color="textSecondary" style={styles.metricLabel}>
         {label}
+      </AppText>
+    </View>
+  );
+}
+
+function verificationStatusColor(status: string) {
+  if (status === 'Verified') return colors.success;
+  if (status === 'Under review') return colors.warning;
+  if (status === 'Rejected') return colors.danger;
+  return colors.textSecondary;
+}
+
+function verificationBadgeStyle(status: string) {
+  if (status === 'Verified') return styles.verificationBadgeVerified;
+  if (status === 'Under review') return styles.verificationBadgeReview;
+  if (status === 'Rejected') return styles.verificationBadgeRejected;
+  return styles.verificationBadgeUnverified;
+}
+
+function StatusPill({ status }: { status: string }) {
+  return (
+    <View style={[styles.statusPill, verificationBadgeStyle(status)]}>
+      <AppText variant="caption" style={[styles.statusPillText, { color: verificationStatusColor(status) }]}>
+        {status}
       </AppText>
     </View>
   );
@@ -55,23 +82,27 @@ function MenuRow({
   icon,
   label,
   onPress,
+  accessory,
   destructive = false,
 }: {
   icon: React.ReactNode;
   label: string;
   onPress: () => void;
+  accessory?: React.ReactNode;
   destructive?: boolean;
 }) {
+  const { palette } = useThemeMode();
   return (
     <InteractivePressable
       onPress={onPress}
       style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
       accessibilityRole="button">
       <View style={styles.menuIcon}>{icon}</View>
-      <AppText variant="body" style={[styles.menuLabel, destructive && styles.destructiveLabel]}>
+      <AppText variant="body" style={[styles.menuLabel, { color: destructive ? colors.danger : palette.text }]}>
         {label}
       </AppText>
-      <ChevronRight size={scale(18)} color={destructive ? colors.danger : colors.textSecondary} />
+      {accessory}
+      <ChevronRight size={scale(18)} color={destructive ? colors.danger : palette.textSecondary} />
     </InteractivePressable>
   );
 }
@@ -80,6 +111,7 @@ export default function CompanyProfileScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const logout = useAppLogout();
+  const { palette } = useThemeMode();
   const token = useAppSelector(state => state.auth.token);
   const { data: company, isLoading, isError, refetch } = useGetRecruiterProfileQuery();
   const { data: verificationDocuments, refetch: refetchVerificationDocuments } =
@@ -122,12 +154,13 @@ export default function CompanyProfileScreen() {
     !isCompanyVerified &&
     documentsComplete &&
     ['PENDING', 'UNDER_REVIEW', 'IN_REVIEW', 'SUBMITTED'].includes(reviewStatus ?? '');
+  const isVerificationRejected = !isCompanyVerified && reviewStatus === 'REJECTED';
   const verificationLabel = isCompanyVerified
     ? 'Verified'
-    : isVerificationUnderReview
-      ? 'Under review'
-      : isError && !company
-        ? 'Status unavailable'
+    : isVerificationRejected
+      ? 'Rejected'
+      : isVerificationUnderReview
+        ? 'Under review'
         : 'Not verified';
 
   const handleLogout = () => {
@@ -138,7 +171,7 @@ export default function CompanyProfileScreen() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + vs(8) }]}>
@@ -154,7 +187,7 @@ export default function CompanyProfileScreen() {
             style={styles.bellButton}
             accessibilityRole="button"
             accessibilityLabel="Notifications">
-            <Bell size={scale(22)} color={colors.text} />
+            <Bell size={scale(22)} color={palette.text} />
           </InteractivePressable>
         </View>
 
@@ -187,11 +220,11 @@ export default function CompanyProfileScreen() {
             <AppText variant="caption" color="textSecondary" numberOfLines={1}>
               {[company?.companyIndustry, company?.companyLocation].filter(Boolean).join(' · ') || 'Add your company details'}
             </AppText>
-            <View style={[styles.verificationBadge, isCompanyVerified && styles.verificationBadgeVerified]}>
-              <ShieldCheck size={scale(14)} color={isCompanyVerified ? colors.success : colors.textSecondary} />
+            <View style={[styles.verificationBadge, verificationBadgeStyle(verificationLabel)]}>
+              {isCompanyVerified ? <CheckCircle2 size={scale(14)} color={colors.success} /> : <ShieldCheck size={scale(14)} color={verificationStatusColor(verificationLabel)} />}
               <AppText
                 variant="caption"
-                style={[styles.verificationBadgeText, isCompanyVerified && styles.verificationBadgeTextVerified]}>
+                style={[styles.verificationBadgeText, { color: verificationStatusColor(verificationLabel) }]}>
                 {verificationLabel}
               </AppText>
             </View>
@@ -223,59 +256,40 @@ export default function CompanyProfileScreen() {
           </View>
         </View>
 
-        <InteractivePressable
-          onPress={() => navigation.navigate(isCompanyVerified || isVerificationUnderReview ? 'CompanyVerificationStatus' : 'CompanyVerificationInfo')}
-          style={styles.verificationPromo}
-          accessibilityRole="button">
-          <ShieldCheck size={scale(38)} color={colors.primary} strokeWidth={1.8} />
-          <View style={styles.promoCopy}>
-            <AppText variant="h3">
-              {isCompanyVerified ? 'Company verified' : isVerificationUnderReview ? 'Verification in review' : 'Verify your company'}
-            </AppText>
-            <AppText variant="caption" color="textSecondary" style={styles.promoDescription}>
-              {isCompanyVerified
-                ? 'Your company verification is complete.'
-                : isVerificationUnderReview
-                  ? 'Your company documents are being reviewed.'
-                  : 'Get your company verified to build trust with candidates and unlock full features.'}
-            </AppText>
-            <View style={styles.startButton}>
-              <AppText variant="button" color="textOnPrimary">
-                {isCompanyVerified || isVerificationUnderReview ? 'View verification status' : 'Start verification'}
-              </AppText>
-            </View>
-          </View>
-        </InteractivePressable>
-
-        <AppText variant="caption" color="textSecondary" style={styles.sectionLabel}>Account</AppText>
+        <AppText variant="caption" color="textSecondary" style={styles.sectionLabel}>Company</AppText>
         <View style={styles.menuList}>
           <MenuRow
-            icon={<Building2 size={scale(20)} color={colors.text} />}
+            icon={<Building2 size={scale(20)} color={palette.text} />}
             label="Company information"
-            onPress={() => navigation.navigate('EditCompany')}
+            onPress={() => navigation.navigate('CompanyInformation')}
           />
           <MenuRow
-            icon={<ShieldCheck size={scale(20)} color={colors.text} />}
+            icon={<ShieldCheck size={scale(20)} color={palette.text} />}
             label="Company verification"
-            onPress={() => navigation.navigate(isCompanyVerified || isVerificationUnderReview ? 'CompanyVerificationStatus' : 'CompanyVerificationInfo')}
+            accessory={<StatusPill status={verificationLabel} />}
+            onPress={() => navigation.navigate('CompanyVerificationStatus')}
           />
+        </View>
+
+        <AppText variant="caption" color="textSecondary" style={[styles.sectionLabel, styles.preferenceHeading]}>Preferences & support</AppText>
+        <View style={styles.menuList}>
           <MenuRow
-            icon={<Bell size={scale(20)} color={colors.text} />}
+            icon={<Bell size={scale(20)} color={palette.text} />}
             label="Notifications"
             onPress={() => navigation.navigate('Notifications')}
           />
           <MenuRow
-            icon={<Settings size={scale(20)} color={colors.text} />}
+            icon={<Settings size={scale(20)} color={palette.text} />}
             label="Settings"
             onPress={() => navigation.navigate('Settings')}
           />
           <MenuRow
-            icon={<CircleHelp size={scale(20)} color={colors.text} />}
+            icon={<CircleHelp size={scale(20)} color={palette.text} />}
             label="Help & support"
             onPress={() => navigation.navigate('RaiseComplaint')}
           />
           <MenuRow
-            icon={<LogOut size={scale(20)} color={colors.text} />}
+            icon={<LogOut size={scale(20)} color={palette.text} />}
             label="Logout"
             onPress={handleLogout}
           />
@@ -297,7 +311,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  brandName: { fontSize: font(20), fontWeight: '800', color: colors.text },
+  brandName: { fontSize: font(20), fontWeight: '800' },
   brandAccent: { color: colors.primary },
   bellButton: { width: scale(42), height: scale(42), alignItems: 'center', justifyContent: 'center' },
   companySummary: {
@@ -334,6 +348,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F3F0EE',
   },
   verificationBadgeVerified: { backgroundColor: '#EAF7EE' },
+  verificationBadgeReview: { backgroundColor: '#FFF1E6' },
+  verificationBadgeUnverified: { backgroundColor: '#F3F0EE' },
+  verificationBadgeRejected: { backgroundColor: '#FDECEC' },
   verificationBadgeText: { color: colors.text, fontWeight: '600' },
   verificationBadgeTextVerified: { color: colors.success },
   editProfileButton: {
@@ -355,34 +372,15 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   metric: { flex: 1, alignItems: 'center', gap: vs(2) },
-  metricValue: { fontSize: font(22), fontWeight: '800', color: colors.text },
+  metricValue: { fontSize: font(22), fontWeight: '800' },
   metricLabel: { textAlign: 'center' },
   metricDivider: { width: StyleSheet.hairlineWidth, height: vs(42), backgroundColor: colors.border },
   completenessSection: { paddingTop: spacing.md, paddingBottom: spacing.lg },
   completenessHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.sm },
   progressTrack: { height: vs(9), backgroundColor: '#E9E7E7', borderRadius: radius.pill, overflow: 'hidden' },
   progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: radius.pill },
-  verificationPromo: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.md,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: '#FFF3E4',
-  },
-  promoCopy: { flex: 1 },
-  promoDescription: { marginTop: vs(3), lineHeight: 19 },
-  startButton: {
-    alignSelf: 'flex-start',
-    minHeight: vs(38),
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-  },
   sectionLabel: { fontWeight: '700', marginBottom: vs(3), marginLeft: spacing.xs },
+  preferenceHeading: { marginTop: spacing.lg },
   menuList: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   menuRow: {
     minHeight: vs(48),
@@ -394,6 +392,8 @@ const styles = StyleSheet.create({
   },
   menuRowPressed: { opacity: 0.65 },
   menuIcon: { width: scale(28), alignItems: 'center' },
-  menuLabel: { flex: 1, color: colors.text },
+  menuLabel: { flex: 1 },
+  statusPill: { borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: vs(3) },
+  statusPillText: { fontWeight: '700' },
   destructiveLabel: { color: colors.danger },
 });

@@ -26,9 +26,11 @@ import {
   Bell,
 } from 'lucide-react-native';
 import { AppText, UserAvatar } from '../../../components/common';
+import ThemeToggleButton from '../../../components/common/ThemeToggleButton';
 import { CandidateStackParamList, CandidateTabParamList } from '../../../navigation/types';
 import { useAppSelector } from '../../../store/hooks';
 import { colors, font, MAX_FONT_MULTIPLIER, radius, scale, spacing, vs } from '../../../theme';
+import { useThemeMode } from '../../../theme/ThemeMode';
 import {
   useApplyToJobMutation,
   JobSeekerJob,
@@ -223,6 +225,7 @@ export default function CandidateHomeScreen() {
   const user = useAppSelector(s => s.auth.user);
   const token = useAppSelector(s => s.auth.token);
   const insets = useSafeAreaInsets();
+  const { palette } = useThemeMode();
   const [isMoreMenuVisible, setMoreMenuVisible] = useState(false);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [appliedJobIds, setAppliedJobIds] = useState<Set<string>>(() => new Set());
@@ -336,7 +339,7 @@ export default function CandidateHomeScreen() {
   ];
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={[styles.root, { paddingTop: insets.top, backgroundColor: palette.surface }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + vs(24) }]}
@@ -370,26 +373,28 @@ export default function CandidateHomeScreen() {
             </View>
           </Pressable>
 
+          <ThemeToggleButton />
+
           {/* Bell */}
           <Pressable
             onPress={() => navigation.navigate('Notifications')}
             style={styles.bellBtn}
             accessibilityLabel="Notifications">
-            <Bell size={scale(20)} color={colors.text} />
+            <Bell size={scale(20)} color={palette.text} />
             {hasUnread ? <View style={styles.bellDot} /> : null}
           </Pressable>
         </View>
 
         {/* ── Search bar ── */}
         <View style={styles.searchWrap}>
-          <View style={styles.searchBox}>
+          <View style={[styles.searchBox, { backgroundColor: palette.background, borderColor: palette.border }]}>
             <Search size={scale(18)} color={colors.textMuted} />
             <TextInput
               value={searchText}
               onChangeText={setSearchText}
               placeholder="Search jobs, skills, location..."
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
+              placeholderTextColor={palette.textMuted}
+              style={[styles.searchInput, { color: palette.text }]}
               maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
               selectionColor={colors.primary}
               returnKeyType="search"
@@ -490,7 +495,7 @@ export default function CandidateHomeScreen() {
           </View>
         ) : (
           displayedJobs.slice(0, 5).map((job, i) => (
-            <Appear key={job.id} index={i}>
+            <Appear key={`${job.id}-${i}`} index={i}>
             <HomeJobCard
               job={job}
               onPress={() => navigation.navigate('JobDetails', { job })}

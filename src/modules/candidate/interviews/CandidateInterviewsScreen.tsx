@@ -186,7 +186,7 @@ export default function CandidateInterviewsScreen() {
       ) : (
         <FlatList
           data={interviews}
-          keyExtractor={item => item.id}
+          keyExtractor={(item, index) => `${item.id}-${index}`}
           contentContainerStyle={[
             styles.list,
             interviews.length === 0 && styles.emptyList,

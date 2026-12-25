@@ -1631,7 +1631,7 @@ export default function CandidateProfileScreen() {
           <View style={styles.card}>
             {certifications.length > 0 ? (
               certifications.map((cert, i) => (
-                <React.Fragment key={cert.id}>
+                <React.Fragment key={`${cert.id}-${i}`}>
                   {i > 0 ? <View style={styles.infoRowDivider} /> : null}
                   <Pressable
                     onPress={() => cert.certificationUrl
@@ -1695,7 +1695,7 @@ export default function CandidateProfileScreen() {
           <View style={styles.card}>
             {projects.length > 0 ? (
               projects.map((p, i) => (
-                <React.Fragment key={p.id}>
+                <React.Fragment key={`${p.id}-${i}`}>
                   {i > 0 ? <View style={styles.infoRowDivider} /> : null}
                   <View style={styles.projCard}>
                     {/* Title + status badge */}

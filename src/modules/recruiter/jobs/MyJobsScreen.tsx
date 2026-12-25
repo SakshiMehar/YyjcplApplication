@@ -159,9 +159,9 @@ export default function MyJobsScreen() {
           {jobs.length === 0 ? (
             <EmptyState title="No jobs posted" message="Create your first recruiter job post." />
           ) : (
-            jobs.map(job => (
+            jobs.map((job, index) => (
               <JobCard
-                key={job.id}
+                key={`${job.id}-${index}`}
                 job={job}
                 onExpire={() => confirmExpireJob(job)}
                 isUpdatingStatus={isUpdatingStatus && updatingJobId === job.id}

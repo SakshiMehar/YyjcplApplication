@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LucideIcon } from 'lucide-react-native';
 import AnimatedTabIcon from '../components/animated/AnimatedTabIcon';
 import { colors, font, glass, shadows, vs } from '../theme';
+import { useThemeMode } from '../theme/ThemeMode';
 
 const BAR_HEIGHT = vs(60); // icon + label, without the phone's system navigation area
 const PAD_TOP = vs(8);
@@ -16,18 +17,19 @@ const PAD_BOTTOM = vs(6);
  */
 export function useTabScreenOptions(): BottomTabNavigationOptions {
   const { bottom } = useSafeAreaInsets();
+  const { palette, isDark } = useThemeMode();
   return {
     headerShown: false,
     tabBarActiveTintColor: colors.primary,
-    tabBarInactiveTintColor: colors.textMuted,
+    tabBarInactiveTintColor: palette.textMuted,
     tabBarLabelStyle: { fontSize: font(11), lineHeight: font(14), fontWeight: '600' },
     tabBarStyle: {
       height: BAR_HEIGHT + bottom,
       paddingTop: PAD_TOP,
       paddingBottom: bottom + PAD_BOTTOM,
-      borderTopColor: colors.border,
-      backgroundColor: colors.background,
-      backgroundImage: glass.light.backgroundImage,
+      borderTopColor: palette.border,
+      backgroundColor: palette.background,
+      backgroundImage: isDark ? undefined : glass.light.backgroundImage,
       boxShadow: shadows.md,
     },
   };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleProp, StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { colors, font, MAX_FONT_MULTIPLIER, radius, scale, sizes, spacing } from '../../theme';
 import AppText from './AppText';
+import { useThemeMode } from '../../theme/ThemeMode';
 
 export type AppInputProps = TextInputProps & {
   label?: string;
@@ -30,6 +31,7 @@ export default function AppInput({
   ...rest
 }: AppInputProps) {
   const [focused, setFocused] = useState(false);
+  const { palette } = useThemeMode();
 
   return (
     <View style={[styles.wrapper, wrapperStyle]}>
@@ -41,6 +43,7 @@ export default function AppInput({
       <View
         style={[
           styles.field,
+          { borderColor: palette.border, backgroundColor: palette.surface },
           fieldStyle,
           focused && styles.fieldFocused,
           !!error && styles.fieldError,
@@ -51,7 +54,7 @@ export default function AppInput({
           maxFontSizeMultiplier={MAX_FONT_MULTIPLIER}
           selectionColor={colors.primary}
           cursorColor={colors.primary}
-          style={[styles.input, style]}
+          style={[styles.input, { color: palette.text }, style]}
           onFocus={e => {
             setFocused(true);
             onFocus?.(e);

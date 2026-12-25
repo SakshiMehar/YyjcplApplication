@@ -155,9 +155,9 @@ export default function BlockedJobSeekersScreen() {
 
           {showSuggestions && suggestions.length > 0 && (
             <View style={styles.suggestions}>
-              {suggestions.map(a => (
+              {suggestions.map((a, index) => (
                 <Pressable
-                  key={a.id}
+                  key={`${a.id}-${index}`}
                   onPress={() => handleBlock(a.id, a.name)}
                   disabled={isBlocking}
                   style={({ pressed }) => [styles.suggestionItem, pressed && { backgroundColor: colors.surface }]}>

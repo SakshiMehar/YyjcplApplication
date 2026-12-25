@@ -1,4 +1,4 @@
-import { ApiRole, USER_ROLES } from '../../../constants/roles';
+import { ApiRole } from '../../../constants/roles';
 import { signOutFirebase } from '../../../services/firebase/auth';
 import { saveAuthSession } from '../../../services/secureStorage';
 import { getFcmLoginFields } from '../../../services/firebase/messaging';
@@ -40,8 +40,8 @@ export function useBackendLogin() {
       if (!token) {
         throw { data: { message: 'Login failed: the server did not return a session token.' } };
       }
-      if (__DEV__ && user.role === USER_ROLES.CANDIDATE) {
-        console.log('[Auth] Job seeker token:', token);
+      if (__DEV__) {
+        console.log('[Auth] Login token:', token);
       }
       await saveAuthSession(token, user);
       dispatch(setCredentials({ token, user }));

@@ -26,6 +26,34 @@ export type CandidateSearchParams = {
 export type CandidateSearchResult = Pick<User, 'id' | 'name' | 'avatarUrl'> &
   Pick<CandidateProfile, 'headline' | 'location' | 'skills'>;
 
+export type RecruiterSearchType = 'JOBS' | 'APPLICANTS' | 'SHORTLISTED';
+export type RecruiterSearchParams = { type: RecruiterSearchType; keyword?: string };
+export type RecruiterSearchRecord = Record<string, unknown>;
+
+export function normalizeRecruiterSearch(response: unknown): RecruiterSearchRecord[] {
+  let current: unknown = response;
+  const collectionKeys = ['items', 'results', 'jobs', 'applicants', 'shortlisted', 'content'];
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) {
+      return current.flatMap(item => {
+        const record = asProfileRecord(item);
+        if (!record) return [];
+        const nested = asProfileRecord(record.job) ?? asProfileRecord(record.application) ?? asProfileRecord(record.candidate);
+        return [nested ? { ...record, ...nested } : record];
+      });
+    }
+    const record = asProfileRecord(current);
+    if (!record) return [];
+    const collection = collectionKeys.map(key => record[key]).find(Array.isArray);
+    if (collection) {
+      current = collection;
+      continue;
+    }
+    current = record.data ?? record.response;
+  }
+  return [];
+}
+
 /** Body of PUT /api/recruiter/profile – the signed-in recruiter's company profile. */
 export type RecruiterProfileBody = {
   companyName: string;
@@ -403,8 +431,8 @@ export const recruiterApi = baseApi.injectEndpoints({
       query: () => '/recruiter/jobs/active/count',
       transformResponse: (res: unknown, meta) => {
         logApi('GET /api/recruiter/jobs/active/count', httpStatus(meta), res);
-        const r = res as { count?: number; total?: number } | number;
-        return typeof r === 'number' ? r : (r?.count ?? r?.total ?? 0);
+        const r = res as { count?: number; total?: number; activeCount?: number } | number;
+        return typeof r === 'number' ? r : (r?.activeCount ?? r?.count ?? r?.total ?? 0);
       },
       transformErrorResponse: (err, meta) => {
         logApi('GET /api/recruiter/jobs/active/count (error)', httpStatus(meta) ?? err.status, err.data ?? err);
@@ -508,6 +536,13 @@ export const recruiterApi = baseApi.injectEndpoints({
       query: params => ({ url: '/recruiter/candidates', params }),
       providesTags: ['Candidate'],
     }),
+    searchRecruiter: build.query<RecruiterSearchRecord[], RecruiterSearchParams>({
+      query: ({ type, keyword }) => ({
+        url: '/recruiter/search',
+        params: { type, ...(keyword?.trim() ? { keyword: keyword.trim() } : {}) },
+      }),
+      transformResponse: normalizeRecruiterSearch,
+    }),
     getCandidate: build.query<CandidateProfile & { user: User }, ID>({
       query: id => `/recruiter/candidates/${id}`,
       transformResponse: normalizeRecruiterCandidate,
@@ -597,6 +632,7 @@ export const {
   useUpdateApplicationResultMutation,
   useRejectApplicationMutation,
   useSearchCandidatesQuery,
+  useSearchRecruiterQuery,
   useGetCandidateQuery,
   useGetShortlistQuery,
   useGetRecruiterInterviewsQuery,
