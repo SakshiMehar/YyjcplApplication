@@ -687,7 +687,7 @@ export const candidateApi = baseApi.injectEndpoints({
     getBlockedCompanies: build.query<BlockedCompanyEntry[], void>({
       query: () => '/job-seeker/blocked-companies',
       transformResponse: (res: unknown) => {
-        console.log('[BlockedCompanies] GET response:', JSON.stringify(res, null, 2));
+        if (__DEV__) console.log('[BlockedCompanies] GET response:', JSON.stringify(res, null, 2));
         if (Array.isArray(res)) return res as BlockedCompanyEntry[];
         const r = res as { items?: unknown; data?: unknown };
         const list = r.items ?? r.data;
@@ -699,7 +699,7 @@ export const candidateApi = baseApi.injectEndpoints({
     /* PUT /api/job-seeker/companies/{recruiterId}/block — block a company */
     blockCompany: build.mutation<BlockedCompanyEntry, { recruiterId: number }>({
       query: ({ recruiterId }) => {
-        console.log('[BlockedCompanies] PUT block recruiterId:', recruiterId);
+        if (__DEV__) console.log('[BlockedCompanies] PUT block recruiterId:', recruiterId);
         return {
           url: `/job-seeker/companies/${recruiterId}/block`,
           method: 'PUT',
@@ -711,7 +711,7 @@ export const candidateApi = baseApi.injectEndpoints({
     /* DELETE /api/job-seeker/companies/{recruiterId}/block — unblock a company */
     unblockCompany: build.mutation<void, { recruiterId: number }>({
       query: ({ recruiterId }) => {
-        console.log('[BlockedCompanies] DELETE unblock recruiterId:', recruiterId);
+        if (__DEV__) console.log('[BlockedCompanies] DELETE unblock recruiterId:', recruiterId);
         return {
           url: `/job-seeker/companies/${recruiterId}/block`,
           method: 'DELETE',

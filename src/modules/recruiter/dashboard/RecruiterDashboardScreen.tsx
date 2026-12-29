@@ -317,7 +317,7 @@ export default function RecruiterDashboardScreen() {
               <SkeletonList count={3} style={styles.skeletonInCard} />
             ) : recentApps.length === 0 ? (
               <View style={styles.emptyWrap}>
-                <AppText variant="body" color="textMuted" style={{ textAlign: 'center' }}>
+                <AppText variant="body" color="textMuted" style={styles.centeredMutedText}>
                   No applications yet. Post a job to get started.
                 </AppText>
               </View>
@@ -341,6 +341,7 @@ export default function RecruiterDashboardScreen() {
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  centeredMutedText: { textAlign: 'center' },
   skeletonInCard: { padding: spacing.sm },
   root: { flex: 1, backgroundColor: 'transparent' },
   scroll: { paddingHorizontal: spacing.lg },

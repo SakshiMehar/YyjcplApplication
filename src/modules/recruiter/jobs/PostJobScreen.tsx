@@ -159,6 +159,10 @@ export default function PostJobScreen({
 }: RecruiterScreenProps<'PostJob'>) {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const rootStyle = React.useMemo(
+    () => [styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }],
+    [insets.bottom, keyboardVisible],
+  );
   const [createJob, { isLoading }] = useCreateJobMutation();
   const { data: recruiterProfile } = useGetRecruiterProfileQuery();
 
@@ -222,7 +226,7 @@ export default function PostJobScreen({
 
   return (
     <KeyboardAvoidingView style={styles.keyboardRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={[styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
+    <View style={rootStyle}>
       {/* ── Gradient-style Hero Header ── */}
       <View style={[styles.hero, { paddingTop: insets.top }]}>
         {/* Back button */}

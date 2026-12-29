@@ -52,8 +52,9 @@ function getErrorMessage(error: unknown): string {
       status?: number | string;
       originalStatus?: number;
     };
-    // Log full error for debugging
-    console.error('[ApplicationActions] API error:', JSON.stringify(error, null, 2));
+    if (__DEV__) {
+      console.error('[ApplicationActions] API error:', JSON.stringify(error, null, 2));
+    }
     if (apiError.data?.message) return apiError.data.message;
     if (apiError.data?.error) return apiError.data.error;
     if (apiError.error) return apiError.error;
@@ -201,7 +202,9 @@ export default function ApplicationActions({
       mode: MODE_API_VALUES[mode],
       details: details.trim(),
     };
-    console.log('[ApplicationActions] Scheduling payload:', JSON.stringify(payload, null, 2));
+    if (__DEV__) {
+      console.log('[ApplicationActions] Scheduling payload:', JSON.stringify(payload, null, 2));
+    }
 
     Alert.alert('Schedule interview?', 'Confirm these schedule details.', [
       { text: 'Cancel', style: 'cancel' },

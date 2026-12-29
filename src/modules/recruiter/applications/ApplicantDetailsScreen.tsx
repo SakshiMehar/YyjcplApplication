@@ -192,9 +192,6 @@ export default function ApplicantDetailsScreen({
         cache: true,
         headers: {
           Authorization: `Bearer ${token}`,
-          ...(resolvedResumeUrl.includes('ngrok')
-            ? { 'ngrok-skip-browser-warning': 'true' }
-            : {}),
         },
       }
     : undefined;

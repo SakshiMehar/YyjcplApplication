@@ -209,26 +209,50 @@ export default function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
       await completeLogin(token, user);
     } catch (e) {
       const errorData = (e as { data?: unknown })?.data;
-      if (isAdminBlockedAccount(errorData) || (e as { status?: number })?.status === 403) {
+      const status = (e as { status?: number })?.status;
+      const responseText = typeof errorData === 'string'
+        ? errorData
+        : JSON.stringify(errorData ?? '');
+      if (isAdminBlockedAccount(errorData)) {
         Alert.alert('Account blocked', ADMIN_BLOCKED_ACCOUNT_MESSAGE);
         return;
       }
-      if (isDeactivatedLoginError(e)) {
-        const errorData = (e as {
-          data?: { token?: string; accessToken?: string; data?: { token?: string; accessToken?: string } };
-        }).data;
-        confirmReactivation(
-          errorData?.token ??
-          errorData?.accessToken ??
-          errorData?.data?.token ??
-          errorData?.data?.accessToken,
+      if (/email.{0,40}(?:not verified|unverified|verification)|(?:verify|verification).{0,40}email/i.test(responseText)) {
+        Alert.alert(
+          'Email verification required',
+          'Your account is not ready to sign in because its email has not been verified. Finish the email verification from the sign-up flow, then try again.',
         );
         return;
       }
-      const status = (e as { status?: number })?.status;
+      if (/account.{0,30}(?:not found|does not exist)|user.{0,30}(?:not found|does not exist)|email.{0,30}not registered/i.test(responseText)) {
+        Alert.alert(
+          'Account not found',
+          'We could not find an account for these details. Create an account first, then verify its email before signing in.',
+        );
+        return;
+      }
+      if (isDeactivatedLoginError(e)) {
+        const deactivationErrorData = (e as {
+          data?: { token?: string; accessToken?: string; data?: { token?: string; accessToken?: string } };
+        }).data;
+        confirmReactivation(
+          deactivationErrorData?.token ??
+          deactivationErrorData?.accessToken ??
+          deactivationErrorData?.data?.token ??
+          deactivationErrorData?.data?.accessToken,
+        );
+        return;
+      }
+      if (status === 403) {
+        Alert.alert(
+          'Account not ready',
+          'We could not sign you in. If you recently created this account, complete email verification first. If you have not registered yet, create an account and verify its email.',
+        );
+        return;
+      }
       Alert.alert(
         'Login failed',
-        status === 401 && !(e as { data?: { message?: string } })?.data?.message
+        status === 401 && !(e as { data?: unknown })?.data
           ? 'Incorrect mobile number / email or password.'
           : backendErrorMessage(e),
       );

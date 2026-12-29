@@ -76,8 +76,8 @@ export default function PushNotificationManager() {
       return undefined;
     }
 
-    return subscribeToFcmTokenRefresh(({ token, platform }) => {
-      registerFcmToken({ token, platform }).unwrap().then(saveFcmTokenId).catch(error => {
+    return subscribeToFcmTokenRefresh(({ token: refreshedToken, platform }) => {
+      registerFcmToken({ token: refreshedToken, platform }).unwrap().then(saveFcmTokenId).catch(error => {
         console.warn('[FCM] Could not register a refreshed device token.', error);
       });
     });

@@ -12,17 +12,33 @@ import type { RootState } from '../index';
 import { isAdminBlockedAccount } from '../../modules/auth/utils/accountStatus';
 import { signOutFirebase } from '../../services/firebase/auth';
 
+const PUBLIC_AUTH_ENDPOINTS = new Set([
+  'passwordLogin',
+  'firebaseLogin',
+  'register',
+  'verifyRegistrationEmail',
+  'resendRegistrationEmail',
+  'forgotPassword',
+  'verifyOtp',
+  'resendOtp',
+  'resetPassword',
+]);
+
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: ENV.API_BASE_URL,
   timeout: ENV.REQUEST_TIMEOUT_MS,
-  prepareHeaders: (headers, { getState }) => {
+  prepareHeaders: (headers, { getState, endpoint }) => {
+    // Public auth calls must not inherit a token from a previous session or a
+    // different backend environment. Invalid stale JWTs can be rejected by a
+    // server filter before the public login/register handler is reached.
+    if (PUBLIC_AUTH_ENDPOINTS.has(endpoint)) {
+      headers.delete('Authorization');
+      return headers;
+    }
+
     const token = (getState() as RootState).auth.token;
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
-    }
-    // ngrok's free plan shows a warning page instead of the API unless this header is sent
-    if (ENV.API_BASE_URL.includes('ngrok')) {
-      headers.set('ngrok-skip-browser-warning', 'true');
     }
     return headers;
   },

@@ -433,9 +433,6 @@ export const resumeApi = baseApi.injectEndpoints({
         )}.pdf`;
         const headers = {
           Authorization: `Bearer ${token}`,
-          ...(ENV.API_BASE_URL.includes('ngrok')
-            ? { 'ngrok-skip-browser-warning': 'true' }
-            : {}),
         };
         try {
           const response = await createPdfDownloadConfig(fileName).fetch(

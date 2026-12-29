@@ -23,15 +23,6 @@ function statusTone(status: StatusName) {
   }
 }
 
-function StatusBadge({ status }: { status: StatusName }) {
-  const tone = statusTone(status);
-  return (
-    <View style={[styles.badge, { backgroundColor: tone.background }]}>
-      <AppText variant="caption" style={{ color: tone.foreground, fontWeight: '700' }}>{status}</AppText>
-    </View>
-  );
-}
-
 function VerificationRow({ icon, label, status }: { icon: React.ReactNode; label: string; status: string }) {
   const isVerified = status === 'Verified';
   return (
@@ -40,7 +31,7 @@ function VerificationRow({ icon, label, status }: { icon: React.ReactNode; label
       <AppText variant="body" style={styles.rowLabel}>{label}</AppText>
       <View style={styles.rowStatus}>
         {isVerified ? <CheckCircle2 size={scale(17)} color={colors.success} /> : null}
-        <AppText variant="caption" style={{ color: isVerified ? colors.success : colors.textSecondary, fontWeight: '600' }}>{status}</AppText>
+        <AppText variant="caption" style={[styles.rowStatusText, { color: isVerified ? colors.success : colors.textSecondary }]}>{status}</AppText>
       </View>
     </View>
   );
@@ -156,6 +147,7 @@ export default function CompanyVerificationStatusScreen({
 }
 
 const styles = StyleSheet.create({
+  rowStatusText: { fontWeight: '600' },
   statusBanner: {
     minHeight: vs(92), flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     padding: spacing.md, borderWidth: 1, borderRadius: radius.md,

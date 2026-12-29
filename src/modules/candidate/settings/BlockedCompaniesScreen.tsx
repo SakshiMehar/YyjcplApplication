@@ -80,12 +80,12 @@ export default function BlockedCompaniesScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              console.log('[BlockedCompanies] Blocking recruiterId:', recruiterId);
+              if (__DEV__) console.log('[BlockedCompanies] Blocking recruiterId:', recruiterId);
               await blockCompany({ recruiterId }).unwrap();
               setSearch('');
               setShowSuggestions(false);
             } catch (e) {
-              console.error('[BlockedCompanies] Block failed:', JSON.stringify(e, null, 2));
+              if (__DEV__) console.error('[BlockedCompanies] Block failed:', JSON.stringify(e, null, 2));
               Alert.alert('Could not block', 'Please try again.');
             }
           },
@@ -110,10 +110,10 @@ export default function BlockedCompaniesScreen() {
               return;
             }
             try {
-              console.log('[BlockedCompanies] Unblocking recruiterId:', rid);
+              if (__DEV__) console.log('[BlockedCompanies] Unblocking recruiterId:', rid);
               await unblockCompany({ recruiterId: rid }).unwrap();
             } catch (e) {
-              console.error('[BlockedCompanies] Unblock failed:', JSON.stringify(e, null, 2));
+              if (__DEV__) console.error('[BlockedCompanies] Unblock failed:', JSON.stringify(e, null, 2));
               Alert.alert('Could not unblock', 'Please try again.');
             }
           },

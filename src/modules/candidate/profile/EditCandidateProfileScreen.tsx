@@ -134,6 +134,10 @@ export default function EditCandidateProfileScreen({
 }: CandidateScreenProps<'EditCandidateProfile'>) {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const rootStyle = React.useMemo(
+    () => [styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }],
+    [insets.bottom, keyboardVisible],
+  );
   const token = useAppSelector(state => state.auth.token);
 
   const { data: existing, refetch: refetchProfile } = useGetJobSeekerProfileQuery();
@@ -302,7 +306,9 @@ export default function EditCandidateProfileScreen({
       preferredRole:       values.preferredRole.trim(),
     };
 
-    console.log('[EditProfile] Sending body:', JSON.stringify(body, null, 2));
+    if (__DEV__) {
+      console.log('[EditProfile] Sending body:', JSON.stringify(body, null, 2));
+    }
 
     try {
       await updateProfile(body).unwrap();
@@ -311,14 +317,14 @@ export default function EditCandidateProfileScreen({
         { text: 'OK', onPress: () => navigation.goBack() },
       ]);
     } catch (e) {
-      console.error('[EditProfile] PUT /job-seeker/profile failed:', JSON.stringify(e, null, 2));
+      if (__DEV__) console.error('[EditProfile] PUT /job-seeker/profile failed:', JSON.stringify(e, null, 2));
       Alert.alert('Could not save', apiErrorMessage(e));
     }
   });
 
   return (
     <KeyboardAvoidingView style={styles.keyboardRoot} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={[styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
+    <View style={rootStyle}>
 
       {/* ── Header ── */}
       <View style={[styles.header, { paddingTop: insets.top + vs(10) }]}>

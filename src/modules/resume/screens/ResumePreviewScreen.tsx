@@ -163,10 +163,10 @@ export default function ResumePreviewScreen({
         preferredRole: profile?.preferredRole ?? '',
       }).unwrap();
       Alert.alert('Resume added to profile', 'This resume is now attached to your profile.');
-    } catch (error) {
+    } catch (resumeError) {
       Alert.alert(
         'Could not add resume',
-        getResumeErrorMessage(error, 'Please try again.'),
+        getResumeErrorMessage(resumeError, 'Please try again.'),
       );
     } finally {
       setUsingTemplate(false);

@@ -166,7 +166,18 @@ export const authApi = baseApi.injectEndpoints({
     /** Verify a newly registered account and receive its first signed-in session. */
     verifyRegistrationEmail: build.mutation<AuthSuccess, { email: string; otp: string }>({
       query: body => ({ url: '/auth/register/verify-email', method: 'POST', body }),
-      transformResponse: normalizeAuthResponse,
+      transformResponse: (raw: RawAuthResponse, meta) => {
+        logApi('POST /api/auth/register/verify-email', httpStatus(meta), raw);
+        return normalizeAuthResponse(raw);
+      },
+      transformErrorResponse: (err, meta) => {
+        logApi(
+          'POST /api/auth/register/verify-email (error)',
+          httpStatus(meta) ?? err.status,
+          err.data ?? err,
+        );
+        return err;
+      },
     }),
     /** Resend the registration email OTP. */
     resendRegistrationEmail: build.mutation<void, { email: string }>({

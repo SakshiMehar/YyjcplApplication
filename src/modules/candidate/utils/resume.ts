@@ -51,9 +51,6 @@ export function getProfilePictureHeaders(
 
     return {
       Authorization: `Bearer ${token}`,
-      ...(apiHost.hostname.includes('ngrok')
-        ? { 'ngrok-skip-browser-warning': 'true' }
-        : {}),
     };
   } catch {
     return undefined;

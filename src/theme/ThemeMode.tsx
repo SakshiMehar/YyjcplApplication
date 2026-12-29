@@ -42,7 +42,7 @@ const ThemeModeContext = createContext<ThemeModeContextValue>({
 export function ThemeModeProvider({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState(false);
   const value = useMemo(
-    () => ({ isDark, palette: isDark ? darkPalette : lightPalette, toggle: () => setIsDark(value => !value) }),
+    () => ({ isDark, palette: isDark ? darkPalette : lightPalette, toggle: () => setIsDark(previous => !previous) }),
     [isDark],
   );
   return <ThemeModeContext.Provider value={value}>{children}</ThemeModeContext.Provider>;

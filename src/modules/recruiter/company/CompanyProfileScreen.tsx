@@ -127,8 +127,8 @@ export default function CompanyProfileScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void refetch();
-      void refetchVerificationDocuments();
+      refetch();
+      refetchVerificationDocuments();
     }, [refetch, refetchVerificationDocuments]),
   );
 

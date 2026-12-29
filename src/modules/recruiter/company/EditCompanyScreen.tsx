@@ -122,6 +122,10 @@ function SectionLabel({ label }: { label: string }) {
 export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'EditCompany'>) {
   const insets = useSafeAreaInsets();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const rootStyle = React.useMemo(
+    () => [styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }],
+    [insets.bottom, keyboardVisible],
+  );
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const focusScrollTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const token = useAppSelector(state => state.auth.token);
@@ -261,7 +265,7 @@ export default function EditCompanyScreen({ navigation }: RecruiterScreenProps<'
     <KeyboardAvoidingView
       style={styles.keyboardRoot}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={[styles.root, { paddingBottom: keyboardVisible ? 0 : insets.bottom }]}>
+    <View style={rootStyle}>
 
       {/* ── Header ── */}
       <View style={[styles.header, { paddingTop: insets.top + vs(10) }]}>

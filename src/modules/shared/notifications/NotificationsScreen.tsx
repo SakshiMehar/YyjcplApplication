@@ -32,6 +32,7 @@ import { timeAgo } from '../../../utils/format';
 import { useAppSelector } from '../../../store/hooks';
 import { navigateForNotification } from '../../../navigation/notificationNavigation';
 import { ENV } from '../../../config/env';
+const NotificationSeparator = () => <View style={styles.separator} />;
 
 function getReachableImageUrl(imageUrl?: string, dataImageUrl?: string): string | undefined {
   const source = imageUrl ?? dataImageUrl;
@@ -328,7 +329,7 @@ export default function NotificationsScreen() {
           keyExtractor={(item, index) => `${item.id}-${index}`}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ItemSeparatorComponent={NotificationSeparator}
           refreshControl={
             <RefreshControl
               refreshing={isFetching && !isLoading}

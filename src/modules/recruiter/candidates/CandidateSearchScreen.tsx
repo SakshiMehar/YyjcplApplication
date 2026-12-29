@@ -115,7 +115,7 @@ export default function CandidateSearchScreen() {
         contentContainerStyle={[styles.listContent, { backgroundColor: palette.background }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => { void refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => { refetch(); }} tintColor={colors.primary} colors={[colors.primary]} />}
         ListHeaderComponent={(
           <View>
             <AppText variant="h2" style={styles.heading}>Find what you need</AppText>
@@ -147,7 +147,7 @@ export default function CandidateSearchScreen() {
                     style={[styles.typeTab, { backgroundColor: active ? colors.primary : palette.surface, borderColor: active ? colors.primary : palette.border }]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}>
-                    <AppText variant="caption" style={{ color: active ? colors.textOnPrimary : palette.textSecondary, fontWeight: '700' }}>
+                    <AppText variant="caption" style={[styles.typeTabLabel, { color: active ? colors.textOnPrimary : palette.textSecondary }]}>
                       {option.label}
                     </AppText>
                   </Pressable>
@@ -160,7 +160,7 @@ export default function CandidateSearchScreen() {
           </View>
         )}
         renderItem={({ item }) => <SearchResultCard item={item} type={type} />}
-        ItemSeparatorComponent={() => <View style={{ height: vs(12) }} />}
+        ItemSeparatorComponent={SearchResultSeparator}
         ListEmptyComponent={!isLoading && !isFetching ? (
           <EmptyState
             title={isError ? 'Search could not load' : 'No results found'}
@@ -172,7 +172,11 @@ export default function CandidateSearchScreen() {
   );
 }
 
+const SearchResultSeparator = () => <View style={styles.separator} />;
+
 const styles = StyleSheet.create({
+  separator: { height: vs(12) },
+  typeTabLabel: { fontWeight: '700' },
   listContent: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: vs(30) },
   heading: { marginBottom: vs(3) },
   subtitle: { marginBottom: spacing.lg },

@@ -25,6 +25,7 @@ import { RecruiterStackParamList } from '../../../navigation/types';
 import { colors, font, MAX_FONT_MULTIPLIER, radius, scale, spacing, vs } from '../../../theme';
 import { useThemeMode } from '../../../theme/ThemeMode';
 import { RecruiterApplication, useGetJobApplicationsQuery } from '../api/recruiterApi';
+const RecruiterApplicationSeparator = () => <View style={styles.separator} />;
 
 type Nav = NativeStackNavigationProp<RecruiterStackParamList>;
 
@@ -213,7 +214,7 @@ export default function ApplicationsScreen() {
         keyExtractor={(item, index) => `${item.applicationId}-${item.jobId}-${item.jobSeekerId}-${index}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
-        ItemSeparatorComponent={() => <View style={{ height: vs(14) }} />}
+        ItemSeparatorComponent={RecruiterApplicationSeparator}
         refreshControl={
           <RefreshControl
             refreshing={isFetching && !isLoading}
@@ -328,6 +329,7 @@ export default function ApplicationsScreen() {
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  separator: { height: vs(14) },
   root: { flex: 1, backgroundColor: colors.background },
 
   /* Hero */

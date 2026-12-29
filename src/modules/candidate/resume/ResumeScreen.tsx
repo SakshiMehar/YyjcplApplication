@@ -49,9 +49,6 @@ export default function ResumeScreen({ navigation }: CandidateScreenProps<'Uploa
         cache: true,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(resolvedResumeUrl.includes('ngrok')
-            ? { 'ngrok-skip-browser-warning': 'true' }
-            : {}),
         },
       }
     : undefined;

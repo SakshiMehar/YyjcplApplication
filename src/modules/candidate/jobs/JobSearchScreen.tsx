@@ -52,6 +52,7 @@ import {
 import { useGetNotificationsQuery } from '../../shared/api/sharedApi';
 
 type Nav = NativeStackNavigationProp<CandidateStackParamList>;
+const JobSeparator = () => <View style={styles.separator} />;
 
 /* ─── Filter chip ────────────────────────────────────────────────────────── */
 const FILTER_CHIPS = [
@@ -415,7 +416,7 @@ export default function JobSearchScreen() {
         keyExtractor={(item, index) => `${item.id}-${index}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
-        ItemSeparatorComponent={() => <View style={{ height: vs(14) }} />}
+        ItemSeparatorComponent={JobSeparator}
         refreshControl={
           <RefreshControl
             refreshing={(isFetching || isCountsFetching) && !isLoading}
@@ -555,6 +556,7 @@ export default function JobSearchScreen() {
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  separator: { height: vs(14) },
   root: { flex: 1, backgroundColor: colors.surface },
 
   /* Header */

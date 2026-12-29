@@ -1,6 +1,6 @@
 /**
  * Keeps the USB links between the phone and your PC alive:
- *   8081 -> Metro (JS bundle). The backend is reached through ngrok (see src/config/env.ts).
+ *   8081 -> Metro (JS bundle). API calls use the configured live backend (see src/config/env.ts).
  * Xiaomi / some phones reset the USB connection now and then, which silently
  * removes `adb reverse` -> app shows "Unable to load script" or API calls fail.
  *

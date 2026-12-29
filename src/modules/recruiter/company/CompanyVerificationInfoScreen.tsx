@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { Building2, Globe, MapPin, Tag } from 'lucide-react-native';
 import { AppButton, AppText, Card } from '../../../components/common';
 import ScreenLayout from '../../../layout/ScreenLayout';

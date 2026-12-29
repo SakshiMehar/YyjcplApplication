@@ -35,11 +35,56 @@ const iconProps = { size: sizes.iconSm, color: colors.textMuted };
 
 /** Readable message from an RTK Query error returned by the register API. */
 function registerErrorMessage(error: unknown): string {
-  const e = error as { status?: number | string; data?: { message?: string; error?: string } };
+  const e = error as { status?: number | string; data?: unknown };
   if (e?.status === 'FETCH_ERROR' || e?.status === 'TIMEOUT_ERROR') {
     return "Can't reach the server. Check your internet connection and try again.";
   }
-  return e?.data?.message ?? e?.data?.error ?? 'Please check your details and try again.';
+
+  const messages: string[] = [];
+  const collect = (value: unknown, depth = 0) => {
+    if (depth > 3 || value == null) return;
+    if (typeof value === 'string') {
+      const text = value.trim();
+      if (!text) return;
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (parsed && typeof parsed === 'object') {
+          collect(parsed, depth + 1);
+          return;
+        }
+      } catch {
+        // Plain text backend error.
+      }
+      if (!messages.includes(text)) messages.push(text);
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.slice(0, 8).forEach(item => collect(item, depth + 1));
+      return;
+    }
+    if (typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    ['message', 'detail', 'title', 'error', 'errors', 'fieldErrors', 'validationErrors', 'violations', 'issues', 'data', 'cause']
+      .forEach(key => {
+        const nestedValue = record[key];
+        collect(nestedValue, depth + 1);
+        if (['errors', 'fieldErrors', 'validationErrors', 'violations', 'issues'].includes(key) &&
+            nestedValue && typeof nestedValue === 'object' && !Array.isArray(nestedValue)) {
+          Object.values(nestedValue as Record<string, unknown>).forEach(item => collect(item, depth + 2));
+        }
+      });
+  };
+  collect(e?.data);
+  const usefulMessage = messages.find(message => !/^(bad request|internal server error|validation failed|forbidden|unauthorized|not found)$/i.test(message));
+  if (usefulMessage) return usefulMessage;
+
+  if (e?.status === 403) return 'The server refused to create this account. Registration may be blocked by the live server; please contact support.';
+  if (e?.status === 404) return 'The account registration service was not found on the configured server. Please contact support.';
+  if (e?.status === 401) return 'The server did not authorize account registration. Please contact support.';
+  if (e?.status === 409) return 'An account with this email or mobile number already exists. Try logging in or use different details.';
+  if (e?.status === 400 || e?.status === 422) return 'The server rejected the registration details. Check the email, 10-digit mobile number, password, and company name.';
+  if (typeof e?.status === 'number' && e.status >= 500) return 'The server could not create the account right now. Please try again later.';
+  return 'Please check your details and try again.';
 }
 
 /** Create Account – POST /api/auth/register → 201 → back to Login. */
@@ -272,7 +317,9 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
               </View>
             ) : (
               <>
-                <AppText variant="h3" align="center">Verify your email</AppText>
+                <AppText variant="h3" align="center">
+                  {isRecruiter ? 'Verify your recruiter email' : 'Verify your email'}
+                </AppText>
                 <AppText variant="body" color="textSecondary" align="center" style={styles.modalDescription}>
                   Enter the 6-digit code sent to{'\n'}
                   <AppText variant="bodyBold" color="text">{pendingEmail}</AppText>
@@ -312,7 +359,7 @@ export default function RegisterScreen({ navigation }: AuthScreenProps<'Register
                   )}
                 </View>
                 <AppButton
-                  title="Verify & create account"
+                  title={isRecruiter ? 'Verify & create recruiter account' : 'Verify & create account'}
                   onPress={handleVerifyEmail}
                   loading={isVerifying}
                   disabled={otp.length !== 6 || !pendingEmail}

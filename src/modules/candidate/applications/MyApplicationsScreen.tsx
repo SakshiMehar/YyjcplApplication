@@ -27,6 +27,7 @@ import { colors, font, radius, scale, spacing, vs } from '../../../theme';
 import { JobSeekerApplication, useGetMyApplicationsQuery } from '../api/candidateApi';
 
 type Nav = NativeStackNavigationProp<CandidateStackParamList>;
+const ApplicationSeparator = () => <View style={styles.separator} />;
 
 /* ─── Status config ──────────────────────────────────────────────────────── */
 type StatusInfo = {
@@ -220,7 +221,7 @@ export default function MyApplicationsScreen() {
         keyExtractor={(item, i) => `${item.applicationId ?? item.jobId ?? 'application'}-${i}`}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + vs(24) }}
-        ItemSeparatorComponent={() => <View style={{ height: vs(14) }} />}
+        ItemSeparatorComponent={ApplicationSeparator}
         refreshControl={
           <RefreshControl
             refreshing={isFetching && !isLoading}
@@ -306,6 +307,7 @@ export default function MyApplicationsScreen() {
 
 /* ─── Styles ─────────────────────────────────────────────────────────────── */
 const styles = StyleSheet.create({
+  separator: { height: vs(14) },
   root: { flex: 1, backgroundColor: colors.surface },
 
   /* Page header — peach gradient hero */

@@ -1,9 +1,9 @@
 /**
  * Environment config.
  *
- * Use the ngrok backend for development and release builds.
+ * Production backend origin used by development and release builds.
  */
-const API_URL = 'https://impish-earwig-epiphany.ngrok-free.dev';
+const API_URL = 'https://job.yyjcpl.com';
 
 export const ENV = {
   API_BASE_URL: `${API_URL}/api`,

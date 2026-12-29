@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -19,7 +18,6 @@ import {
   pick,
   types,
 } from '@react-native-documents/picker';
-import type { DocumentPickerResponse } from '@react-native-documents/picker';
 import { AppButton, AppText, Card } from '../../../components/common';
 import InteractivePressable from '../../../components/common/InteractivePressable';
 import ScreenLayout from '../../../layout/ScreenLayout';
@@ -156,7 +154,6 @@ export default function RecruiterVerificationDocumentsScreen({
         cache: false,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(pdfUrl.includes('ngrok') ? { 'ngrok-skip-browser-warning': 'true' } : {}),
         },
       }
     : undefined;
