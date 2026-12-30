@@ -20,6 +20,7 @@ import PostJobScreen from '../modules/recruiter/jobs/PostJobScreen';
 import ShortlistScreen from '../modules/recruiter/shortlist/ShortlistScreen';
 import { useSyncPendingCompany } from '../modules/recruiter/hooks/useSyncPendingCompany';
 import SubscriptionScreen from '../modules/recruiter/subscription/SubscriptionScreen';
+import SubscriptionEnquiryScreen from '../modules/recruiter/subscription/SubscriptionEnquiryScreen';
 import RaiseComplaintScreen from '../modules/shared/complaints/RaiseComplaintScreen';
 import NotificationsScreen from '../modules/shared/notifications/NotificationsScreen';
 import SettingsScreen from '../modules/shared/settings/SettingsScreen';
@@ -99,6 +100,7 @@ export default function RecruiterNavigator() {
         component={CompanyVerificationStatusScreen}
       />
       <Stack.Screen name="Subscription" component={SubscriptionScreen} />
+      <Stack.Screen name="SubscriptionEnquiry" component={SubscriptionEnquiryScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen name="Account" component={AccountScreen} />

@@ -30,6 +30,110 @@ export type RecruiterSearchType = 'JOBS' | 'APPLICANTS' | 'SHORTLISTED';
 export type RecruiterSearchParams = { type: RecruiterSearchType; keyword?: string };
 export type RecruiterSearchRecord = Record<string, unknown>;
 
+export type RecruiterPlan = SubscriptionPlan & {
+  code: string;
+  applicationLimit?: number;
+  active?: boolean;
+  activeJobs?: number;
+  remainingJobSlots?: number;
+  startsAt?: string;
+  expiresAt?: string;
+};
+
+export type RecruiterCurrentPlan = {
+  planCode: string;
+  planName: string;
+  status?: string;
+  startsAt?: string;
+  expiresAt?: string;
+  activeJobCount?: number;
+  remainingJobSlots?: number;
+  jobPostLimit?: number;
+};
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+function numberOf(value: unknown, fallback = 0): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function unwrapData(value: unknown): unknown {
+  let current = value;
+  for (let depth = 0; depth < 4; depth += 1) {
+    const record = recordOf(current);
+    if (!record) break;
+    const next = record.data ?? record.plans ?? record.items ?? record.content;
+    if (next === undefined || next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+export function normalizeRecruiterPlans(response: unknown): RecruiterPlan[] {
+  const unwrapped = unwrapData(response);
+  if (!Array.isArray(unwrapped)) return [];
+  return unwrapped.flatMap(item => {
+    const row = recordOf(item);
+    if (!row) return [];
+    const rawPlan = row.plan;
+    const planRecord = recordOf(rawPlan);
+    const rawCode = String(row.code ?? row.planCode ?? planRecord?.code ?? planRecord?.name ?? rawPlan ?? row.id ?? row.name ?? '').trim();
+    if (!rawCode) return [];
+    const code = rawCode.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+    const name = String(row.name ?? row.displayName ?? planRecord?.name ?? code.replaceAll('_', ' '));
+    const features = Array.isArray(row.features)
+      ? row.features.map(String)
+      : [];
+    return [{
+      id: String(row.id ?? code),
+      code,
+      name,
+      price: numberOf(row.price ?? row.priceInr ?? row.amount),
+      durationDays: numberOf(row.durationDays ?? row.validityDays ?? row.duration),
+      jobPostLimit: numberOf(row.jobPostLimit ?? row.activeJobLimit ?? row.jobPostingLimit),
+      candidateSearchLimit: numberOf(row.candidateSearchLimit ?? row.candidateProfileLimit ?? row.profileLimit),
+      applicationLimit: row.applicationLimit === undefined ? undefined : numberOf(row.applicationLimit),
+      active: typeof row.active === 'boolean' ? row.active : undefined,
+      activeJobs: row.activeJobs === undefined ? undefined : numberOf(row.activeJobs),
+      remainingJobSlots: row.remainingJobSlots === undefined ? undefined : numberOf(row.remainingJobSlots),
+      startsAt: row.startedAt ? String(row.startedAt) : undefined,
+      expiresAt: row.expiresAt ? String(row.expiresAt) : undefined,
+      features,
+    }];
+  });
+}
+
+export function normalizeRecruiterCurrentPlan(response: unknown): RecruiterCurrentPlan | undefined {
+  let row = recordOf(unwrapData(response));
+  if (!row) return undefined;
+  row = recordOf(row.currentPlan ?? row.subscription ?? row.planDetails) ?? row;
+  const planValue = row.planCode ?? row.plan ?? row.code ?? row.name;
+  const planRecord = recordOf(planValue);
+  const planCode = String(planRecord?.code ?? planRecord?.name ?? planValue ?? '').trim();
+  if (!planCode) return undefined;
+  return {
+    planCode: planCode.toUpperCase().replace(/[^A-Z0-9]+/g, '_'),
+    planName: String(row.planName ?? planRecord?.name ?? planCode.replaceAll('_', ' ')),
+    status: row.status === undefined ? undefined : String(row.status),
+    startsAt: row.startsAt ?? row.startedAt ? String(row.startsAt ?? row.startedAt) : undefined,
+    expiresAt: row.expiresAt ?? row.expiryDate ? String(row.expiresAt ?? row.expiryDate) : undefined,
+    activeJobCount: row.activeJobCount === undefined && row.activeJobs === undefined
+      ? undefined
+      : numberOf(row.activeJobCount ?? row.activeJobs),
+    remainingJobSlots: row.remainingJobSlots === undefined && row.remainingSlots === undefined
+      ? undefined
+      : numberOf(row.remainingJobSlots ?? row.remainingSlots),
+    jobPostLimit: row.jobPostLimit === undefined && row.activeJobLimit === undefined && row.jobPostingLimit === undefined
+      ? undefined
+      : numberOf(row.jobPostLimit ?? row.activeJobLimit ?? row.jobPostingLimit),
+  };
+}
+
 export function normalizeRecruiterSearch(response: unknown): RecruiterSearchRecord[] {
   let current: unknown = response;
   const collectionKeys = ['items', 'results', 'jobs', 'applicants', 'shortlisted', 'content'];
@@ -396,7 +500,7 @@ export const recruiterApi = baseApi.injectEndpoints({
         logApi('POST /api/recruiter/jobs (error)', httpStatus(meta) ?? err.status, err.data ?? err);
         return err;
       },
-      invalidatesTags: ['MyJobs'],
+      invalidatesTags: ['MyJobs', 'Subscription'],
     }),
     updateJob: build.mutation<Job, { id: ID } & Partial<Job>>({
       query: ({ id, ...body }) => ({ url: `/recruiter/jobs/${id}`, method: 'PUT', body }),
@@ -410,7 +514,7 @@ export const recruiterApi = baseApi.injectEndpoints({
         body: { status },
         headers: { 'Content-Type': 'application/json' },
       }),
-      invalidatesTags: ['MyJobs', 'Job'],
+      invalidatesTags: ['MyJobs', 'Job', 'Subscription'],
     }),
 
     /* Dashboard counts */
@@ -593,9 +697,19 @@ export const recruiterApi = baseApi.injectEndpoints({
     }),
 
     /* Subscription & payments */
-    getPlans: build.query<SubscriptionPlan[], void>({
-      query: () => '/subscriptions/plans',
+    getPlans: build.query<RecruiterPlan[], void>({
+      query: () => '/recruiter/plans',
+      transformResponse: normalizeRecruiterPlans,
       providesTags: ['Subscription'],
+    }),
+    getCurrentRecruiterPlan: build.query<RecruiterCurrentPlan | undefined, void>({
+      query: () => '/recruiter/plans/current',
+      transformResponse: normalizeRecruiterCurrentPlan,
+      providesTags: ['Subscription'],
+    }),
+    activateRecruiterPlan: build.mutation<RecruiterCurrentPlan | Record<string, unknown>, { plan: string }>({
+      query: body => ({ url: '/recruiter/plans/activate', method: 'POST', body }),
+      invalidatesTags: ['Subscription', 'MyJobs'],
     }),
     createPaymentOrder: build.mutation<
       { orderId: string; amount: number; currency: string; gatewayKey: string },
@@ -638,6 +752,8 @@ export const {
   useGetRecruiterInterviewsQuery,
   useScheduleInterviewMutation,
   useGetPlansQuery,
+  useGetCurrentRecruiterPlanQuery,
+  useActivateRecruiterPlanMutation,
   useCreatePaymentOrderMutation,
   useVerifyPaymentMutation,
   useGetBlockedJobSeekersQuery,

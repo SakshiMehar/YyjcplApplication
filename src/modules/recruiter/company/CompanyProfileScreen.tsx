@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleHelp,
+  CreditCard,
   LogOut,
   Pencil,
   Settings,
@@ -268,6 +269,11 @@ export default function CompanyProfileScreen() {
             label="Company verification"
             accessory={<StatusPill status={verificationLabel} />}
             onPress={() => navigation.navigate('CompanyVerificationStatus')}
+          />
+          <MenuRow
+            icon={<CreditCard size={scale(20)} color={palette.text} />}
+            label="Subscription plans"
+            onPress={() => navigation.navigate('Subscription')}
           />
         </View>
 

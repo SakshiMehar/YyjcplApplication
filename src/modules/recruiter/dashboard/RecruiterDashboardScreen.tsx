@@ -80,10 +80,10 @@ const spark = StyleSheet.create({
 
 /* ─── Stat Card ──────────────────────────────────────────────────────────── */
 function StatCard({
-  label, value, icon, bg, iconColor, change, onPress,
+  label, value, icon, bg, iconColor, onPress,
 }: {
   label: string; value?: number; icon: React.ReactNode;
-  bg: string; iconColor: string; change?: string; onPress?: () => void;
+  bg: string; iconColor: string; onPress?: () => void;
 }) {
   const { palette, isDark } = useThemeMode();
   return (
@@ -99,11 +99,6 @@ function StatCard({
       </View>
       <AnimatedNumber value={value ?? 0} style={[styles.statValue, { color: palette.text }]} />
       <View style={styles.statBottom}>
-        {change ? (
-          <View style={styles.statChangeRow}>
-            <AppText style={[styles.statChange, { color: colors.success }]}>↑ {change}</AppText>
-          </View>
-        ) : null}
         <Sparkline color={iconColor} />
       </View>
     </Pressable>
@@ -241,7 +236,6 @@ export default function RecruiterDashboardScreen() {
               icon={<BriefcaseBusiness size={scale(20)} color="#4F6EF7" />}
               bg="#EEF2FF"
               iconColor="#4F6EF7"
-              change="+12%"
               onPress={() => openTab('MyJobs')}
             />
             <StatCard
@@ -250,7 +244,6 @@ export default function RecruiterDashboardScreen() {
               icon={<CheckCircle2 size={scale(20)} color={colors.success} />}
               bg="#F0FFF4"
               iconColor={colors.success}
-              change="+0%"
               onPress={() => openTab('MyJobs')}
             />
           </View>
@@ -261,7 +254,6 @@ export default function RecruiterDashboardScreen() {
               icon={<FileText size={scale(20)} color="#A855F7" />}
               bg="#FAF5FF"
               iconColor="#A855F7"
-              change="+50%"
               onPress={() => openTab('Applications')}
             />
             <StatCard
@@ -270,7 +262,6 @@ export default function RecruiterDashboardScreen() {
               icon={<Star size={scale(20)} color="#F59E0B" fill="#F59E0B" />}
               bg="#FFFBEB"
               iconColor="#F59E0B"
-              change="+0%"
               onPress={() => navigation.navigate('Shortlist')}
             />
           </View>

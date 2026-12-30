@@ -93,7 +93,8 @@ export type RecruiterStackParamList = SharedRoutes & {
   CompanyVerificationInfo: undefined;
   RecruiterVerificationDocuments: undefined;
   CompanyVerificationStatus: undefined;
-  Subscription: undefined;
+  Subscription: { planId?: string } | undefined;
+  SubscriptionEnquiry: { planId: string };
 };
 
 export type AuthScreenProps<T extends keyof AuthStackParamList> =
